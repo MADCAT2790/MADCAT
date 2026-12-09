@@ -237,6 +237,12 @@ def ig_login() -> dict:
 
 
 def pick_root() -> str | None:
+    if sys.platform == "darwin":
+        # 맥: Finder 폴더 고르기 창(osascript). 취소하면 빈 값
+        out = subprocess.run(["osascript", "-e",
+                              'POSIX path of (choose folder with prompt "게시물 폴더들이 들어 있는 폴더를 고르세요")'],
+                             capture_output=True, text=True, encoding="utf-8")
+        return out.stdout.strip().rstrip("/") or None
     code = ("import tkinter as tk; from tkinter import filedialog; r=tk.Tk(); r.withdraw(); "
             "r.attributes('-topmost', True); "
             "print(filedialog.askdirectory(title='게시물 폴더들이 들어 있는 폴더를 고르세요') or '')")
@@ -317,11 +323,15 @@ class Handler(BaseHTTPRequestHandler):
             f = folder.path / folder.text_source.split(" [")[0]
             if sys.platform == "win32":
                 subprocess.Popen(["notepad.exe", str(f)])
+            elif sys.platform == "darwin":
+                subprocess.Popen(["open", "-e", str(f)])  # 텍스트 편집기
             self._json({"ok": True})
         elif u.path == "/api/open-folder":
             p = Path(body["path"])
             if STATE.allowed(p) and sys.platform == "win32":
                 subprocess.Popen(["explorer", str(p)])
+            elif STATE.allowed(p) and sys.platform == "darwin":
+                subprocess.Popen(["open", str(p)])  # Finder
             self._json({"ok": True})
         elif u.path == "/api/x-check":
             self._json(_bg(x_check))
@@ -337,6 +347,17 @@ def _open_window(url: str) -> None:
         for exe in (shutil.which("msedge"),
                     r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
                     r"C:\Program Files\Microsoft\Edge\Application\msedge.exe"):
+            if exe and Path(exe).is_file():
+                prof = HOME / "app-window"
+                subprocess.Popen([exe, f"--app={url}", f"--user-data-dir={prof}", "--window-size=1400,900",
+                                  "--no-first-run", "--no-default-browser-check"])
+                return
+    if sys.platform == "darwin":
+        # 맥: 웨일·크롬·엣지 중 있는 것으로 '앱' 창을 연다(snspost 전용 프로필이라 평소 창과 섞이지 않음)
+        from .instagram import _whale_exe_mac
+        for exe in (_whale_exe_mac(),
+                    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+                    "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"):
             if exe and Path(exe).is_file():
                 prof = HOME / "app-window"
                 subprocess.Popen([exe, f"--app={url}", f"--user-data-dir={prof}", "--window-size=1400,900",
