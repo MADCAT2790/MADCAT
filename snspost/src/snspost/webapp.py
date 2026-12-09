@@ -294,7 +294,7 @@ def dm_detail() -> dict:
         c = dm.check(path)
     except Exception as e:
         return {"ok": False, "path": path, "error": str(e)}
-    rows = [{k: r.get(k, "") for k in ("name", "username", "display", "text", "status", "note")} for r in c["rows"]]
+    rows = [{k: r.get(k, "") for k in ("idx", "name", "username", "display", "text", "status", "note")} for r in c["rows"]]
     return {"ok": True, "path": path, "rows": rows, "count": len(c["send"]), "cost": c["cost"],
             "code": c["code"], "problems": c["problems"]}
 
@@ -419,6 +419,13 @@ class Handler(BaseHTTPRequestHandler):
                 STATE.settings["dm_list"] = p
                 _save(STATE.settings)
             self._json(dm_detail())
+        elif u.path == "/api/dm-edit":
+            p = STATE.settings.get("dm_list")
+            try:
+                dm.set_text(p, int(body["idx"]), str(body["text"]))
+                self._json(dm_detail())
+            except Exception as e:
+                self._json({"ok": False, "path": p, "error": f"문구를 저장하지 못했습니다: {e}"})
         elif u.path == "/api/dm-send":
             self._json(dm_send(body))
         elif u.path == "/api/dm-open":

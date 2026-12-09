@@ -44,13 +44,30 @@ def load_list(path: str | Path) -> list[dict]:
     if not any(_pick({h: "x"}, ID_COLS) for h in heads) or not any(_pick({h: "x"}, TEXT_COLS) for h in heads):
         raise ValueError(f"'아이디'와 '문구' 열이 필요합니다. 지금 열: {heads}")
     out = []
-    for r in rows:
+    for i, r in enumerate(rows):
         uname = _pick(r, ID_COLS).lstrip("@").strip()
         text = _pick(r, TEXT_COLS).replace("\r\n", "\n")
         if not uname and not text:
             continue
-        out.append({"name": _pick(r, NAME_COLS) or uname, "username": uname, "text": text})
+        out.append({"idx": i, "name": _pick(r, NAME_COLS) or uname, "username": uname, "text": text})
     return out
+
+
+def set_text(path: str | Path, idx: int, text: str) -> None:
+    """목록 CSV의 idx번째 줄(머리줄 제외) 문구만 바꿔 저장한다. 다른 열·줄은 그대로."""
+    path = Path(path)
+    table = list(csv.reader(io.StringIO(read_text(path))))
+    head = [h.strip().lower() for h in table[0]]
+    col = next((head.index(c.lower()) for c in TEXT_COLS if c.lower() in head), None)
+    if col is None:
+        raise ValueError("'문구' 열을 찾지 못했습니다.")
+    row = table[idx + 1]
+    while len(row) <= col:
+        row.append("")
+    row[col] = text.strip()
+    buf = io.StringIO()
+    csv.writer(buf, lineterminator="\r\n").writerows(table)
+    path.write_text(buf.getvalue(), encoding="utf-8-sig")
 
 
 def load_records() -> list[dict]:

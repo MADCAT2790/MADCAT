@@ -155,6 +155,11 @@
   .dmtable .txt { white-space: pre-wrap; word-break: break-word; }
   .dmtable tr.skip td { color: var(--faint); }
   .dmtable .chip { white-space: nowrap; }
+  .dmtable td.txt.editable { cursor: text; border-radius: 6px; }
+  .dmtable td.txt.editable:hover { background: #f3f5f8; }
+  .dmtable textarea { width: 100%; min-height: 96px; border: 1px solid var(--accent); border-radius: 8px; padding: 8px; font: inherit; line-height: 1.5; resize: vertical; }
+  .dmtable .edbtns { display: flex; gap: 6px; justify-content: flex-end; margin-top: 6px; }
+  .dmtable .edbtns button { border-radius: 8px; padding: 6px 12px; font-size: 12px; font-weight: 600; }
 </style>
 </head>
 <body>
@@ -435,7 +440,7 @@ function renderDM() {
   const cls = { send: "", skip: "done", bad: "" };
   const rows = d.rows.map((r, i) => `<tr class="${r.status}"><td>${i + 1}</td>
       <td class="who2"><b>${esc(r.name)}</b><span>@${esc(r.username)}${r.display ? " · " + esc(r.display) : ""}</span></td>
-      <td class="txt">${esc(r.text)}</td>
+      <td class="txt ${r.status === "skip" ? "" : "editable"}" data-r="${i}" title="${r.status === "skip" ? "" : "눌러서 문구 고치기"}">${esc(r.text)}</td>
       <td><span class="chip ${cls[r.status]}" style="${r.status === "bad" ? "background:var(--bad-weak);color:var(--bad)" : ""}">${r.note ? esc(r.note) : label[r.status]}</span></td></tr>`).join("");
   const msgs = d.problems.map(t => `<div class="msg bad">✕ ${esc(t)}</div>`).join("")
     + (!d.problems.length && d.count ? `<div class="msg ok">✓ ${d.count}명에게 보낼 준비가 됐습니다</div>` : "")
@@ -445,7 +450,7 @@ function renderDM() {
     <div class="panel">
       <div class="box"><h3>보낼 사람</h3>
         <div class="num">${d.count}<small> 명</small></div>
-        <div class="hint">예상 비용 약 $${d.cost.toFixed(2)} · DM 1통 $0.015 · 보낸 기록이 있는 사람은 건너뜁니다</div>
+        <div class="hint">예상 비용 약 $${d.cost.toFixed(2)} · DM 1통 $0.015 · 보낸 기록이 있는 사람은 건너뜁니다 · 문구를 누르면 바로 고칠 수 있습니다</div>
         ${msgs}
       </div>
       <div class="box"><h3>목록 파일</h3><div class="hint" style="word-break:break-all">${esc(d.path)}</div></div>
@@ -455,9 +460,24 @@ function renderDM() {
       </div>
     </div>`;
   $("#dmPick").onclick = pickDM;
+  document.querySelectorAll("td.txt.editable").forEach(td => td.onclick = () => editDM(td));
   $("#dmEdit").onclick = () => { api("/api/dm-open", {}); toast("메모장에서 고치고 저장한 뒤 '새로 보기'를 누르세요"); };
   $("#dmReload").onclick = loadDM;
   $("#dmSend").onclick = confirmDM;
+}
+function editDM(td) {
+  if (td.querySelector("textarea")) return;
+  const r = state.dm.rows[+td.dataset.r];
+  td.classList.remove("editable"); td.onclick = null;
+  td.innerHTML = `<textarea>${esc(r.text)}</textarea><div class="edbtns"><button class="cancel">취소</button><button class="go">저장</button></div>`;
+  const ta = td.querySelector("textarea"); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+  td.querySelector(".cancel").onclick = e => { e.stopPropagation(); renderDM(); };
+  td.querySelector(".go").onclick = async e => {
+    e.stopPropagation();
+    const d = await api("/api/dm-edit", { idx: r.idx, text: ta.value });
+    if (d.ok === false && d.error) return toast(d.error);
+    state.dm = d; renderDM(); toast(`${r.name}님 문구를 저장했습니다`);
+  };
 }
 async function pickDM() { toast("파일 고르는 창이 떴습니다"); state.dm = await api("/api/dm-pick", {}); renderDM(); }
 function confirmDM() {
