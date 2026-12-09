@@ -31,7 +31,7 @@ def _mb(path) -> str:
     return f"{path.stat().st_size / 1048576:.1f}MB"
 
 
-def preview(folder: PostFolder, extra: str = "") -> tuple[str, list[str]]:
+def preview(folder: PostFolder, extra: str = "", reply_text: str = "") -> tuple[str, list[str]]:
     """미리보기를 출력하고 (확인 코드, 막는 문제 목록)을 돌려준다."""
     problems: list[str] = []
     warnings: list[str] = []
@@ -48,6 +48,10 @@ def preview(folder: PostFolder, extra: str = "") -> tuple[str, list[str]]:
             print(f"{label}: " + ", ".join(f"{p.name}({_mb(p)})" for p in g))
         if len(groups) > 1:
             warnings.append(f"사진이 {len(folder.images)}장이라 4장씩 나눠 답글 {len(groups) - 1}개로 이어 올립니다.")
+            print(f"답글 글: {reply_text or '(없음)'}")
+            rn = x_api.weighted_length(reply_text)
+            if rn > x_api.MAX_WEIGHT:
+                problems.append(f"답글 글이 너무 깁니다: {rn}/{x_api.MAX_WEIGHT}")
         big = [p.name for p in folder.images if p.stat().st_size > x_api.MAX_IMAGE_BYTES]
         if big:
             warnings.append("5MB 넘는 사진은 올릴 때만 줄입니다(원본 그대로): " + ", ".join(big))
@@ -89,7 +93,7 @@ def preview(folder: PostFolder, extra: str = "") -> tuple[str, list[str]]:
     code = folder.confirm_code(extra)
     if not problems:
         print(f"확인 코드: {code}")
-        opts = ""
+        opts = f' --reply-text "{reply_text}"' if reply_text else ""
         if folder.platform == "instagram":
             opts = f" --via {ig_via(_ARGS.via)} --fit {_ARGS.fit}" + (f" --pad-color {_ARGS.pad_color}" if _ARGS.pad_color != "white" else "")
         print(f"올리려면: snspost {'x' if folder.platform == 'x' else 'ig'} \"{folder.path}\"{opts} --confirm {code}")
@@ -97,8 +101,8 @@ def preview(folder: PostFolder, extra: str = "") -> tuple[str, list[str]]:
     return code, problems
 
 
-def _check_confirm(folder: PostFolder, args, extra: str = "") -> bool:
-    code, problems = preview(folder, extra)
+def _check_confirm(folder: PostFolder, args, extra: str = "", reply_text: str = "") -> bool:
+    code, problems = preview(folder, extra, reply_text)
     if problems:
         print("문제가 있어 게시하지 않습니다.")
         return False
@@ -138,7 +142,7 @@ def cmd_x(args) -> int:
 
     folder = PostFolder.load(args.target, "x")
     extra = f"reply:{args.reply_text}"
-    if not _check_confirm(folder, args, extra):
+    if not _check_confirm(folder, args, extra, args.reply_text):
         return 0 if not args.confirm else 1
     ids: list[str] = []
     try:

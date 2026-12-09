@@ -244,6 +244,6 @@ def post(prepared: list[Path], caption: str, image_base_url: str | None = None, 
     link = None
     try:
         link = _check(requests.get(f"{GRAPH}/{media_id}", params={"fields": "permalink", "access_token": t}, timeout=30), "링크 확인").get("permalink")
-    except RuntimeError:
+    except (RuntimeError, requests.RequestException):  # 게시는 이미 성공. 링크 조회 실패는 무시
         pass
     return {"media_id": media_id, "url": link, "username": me.get("username")}
