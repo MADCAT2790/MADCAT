@@ -3,6 +3,8 @@
   snspost x setup                 X Client ID·Secret 입력(사용자가 직접, 화면에 안 보임)
   snspost x login                 브라우저에서 X 계정 승인(토큰은 자동 갱신)
   snspost x check                 키가 맞는지 계정 이름 확인
+  snspost x test                  회색 테스트 사진을 올렸다가 5초 뒤 바로 삭제
+  snspost x delete --id 번호      게시물 삭제
   snspost x <폴더>                 미리보기만(게시 안 함) + 확인 코드 출력
   snspost x <폴더> --confirm 코드   미리보기와 내용이 같을 때만 게시
 
@@ -148,6 +150,17 @@ def cmd_x(args) -> int:
         me = x_api.whoami()
         print(f"연결된 계정: @{me.get('username')} ({me.get('name')})")
         return 0
+    if args.target == "test":
+        x_api.test_post()
+        print("테스트 성공: 사진 업로드·게시·삭제가 모두 됩니다.")
+        return 0
+    if args.target == "delete":
+        if not args.post_id:
+            print("지울 게시물 번호를 --id 로 주세요.")
+            return 1
+        x_api.delete_post(args.post_id)
+        print("삭제했습니다.")
+        return 0
     if args.target == "forget":
         for k in x_api.ALL_STORED + ["api_key", "api_secret", "access_token", "access_secret"]:
             secrets.delete("x", k)
@@ -249,7 +262,8 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     px = sub.add_parser("x", help="X(트위터)")
-    px.add_argument("target", help="setup | login | check | forget | 게시물 폴더")
+    px.add_argument("target", help="setup | login | check | test | delete | forget | 게시물 폴더")
+    px.add_argument("--id", dest="post_id", help="delete 할 게시물 번호")
     px.add_argument("--redirect-uri", default=x_api.REDIRECT_URI, help="X 앱에 등록한 콜백 주소")
     px.add_argument("--confirm", help="미리보기에서 받은 확인 코드")
     px.add_argument("--force", action="store_true", help="이미 올린 폴더도 다시 올림")

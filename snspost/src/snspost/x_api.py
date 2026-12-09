@@ -238,3 +238,25 @@ def post_thread(images: list[Path], text: str, reply_text: str = "", log=print, 
         log(f"  {'게시' if i == 0 else '답글'} 완료: https://x.com/i/status/{post_id}")
         ids.append(post_id)
     return ids
+
+
+def delete_post(post_id: str) -> None:
+    _check(_session().delete(f"{API}/tweets/{post_id}"), "삭제")
+
+
+def test_post(log=print) -> str:
+    """작은 회색 사진 1장 + '테스트' 글을 올리고 몇 초 뒤 바로 지운다."""
+    import time as _t
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("RGB", (200, 200), (128, 128, 128)).save(buf, "JPEG")
+    s = _session()
+    log("  테스트 사진 업로드 중")
+    mid = upload_image(s, buf.getvalue(), "test.jpg")
+    pid = create_post(s, f"snspost test {_t.strftime('%H%M%S')}", [mid])
+    log(f"  테스트 게시 완료: https://x.com/i/status/{pid}")
+    _t.sleep(5)
+    delete_post(pid)
+    log("  테스트 게시물 삭제 완료")
+    return pid
