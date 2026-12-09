@@ -292,7 +292,7 @@ def cmd_dm(args) -> int:
         print("확인 코드가 다릅니다. 목록이 바뀌었을 수 있습니다. 다시 미리보기 해 주세요.")
         return 1
     print(f"{len(rows)}명에게 보냅니다.")
-    ok, failed = dm.send_all(rows, args.gap)
+    ok, failed = dm.send_all(rows, args.gap, args.force)
     print(f"완료: {ok}명 보냄" + (f", 못 보냄 {len(failed)}명: {', '.join(failed)}" if failed else ""))
     print(f"기록: {dm.RECORD_FILE}")
     return 0 if not failed else 1

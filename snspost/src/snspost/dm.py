@@ -67,8 +67,9 @@ def add_record(rec: dict) -> None:
     RECORD_FILE.write_text(json.dumps(recs, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
-def already_sent(username: str) -> list[dict]:
-    return [r for r in load_records() if r.get("username", "").lower() == username.lower() and r.get("ok")]
+def already_sent(user_id: str) -> list[dict]:
+    """아이디는 바뀔 수 있어서 X 계정 번호(user_id)로 찾는다."""
+    return [r for r in load_records() if r.get("user_id") == user_id and r.get("ok")]
 
 
 def confirm_code(rows: list[dict]) -> str:
@@ -90,6 +91,7 @@ def preview(path: str, force: bool = False, log=print) -> tuple[list[dict], str,
     log(f"[X DM] 미리보기 — 아직 보내지 않았습니다  (목록: {path})")
     log("-" * 60)
     send: list[dict] = []
+    queued: set[str] = set()
     for i, r in enumerate(rows, 1):
         u = users.get(r["username"].lower())
         mark = ""
@@ -101,7 +103,9 @@ def preview(path: str, force: bool = False, log=print) -> tuple[list[dict], str,
             mark = "X 문구 없음"
         elif len(r["text"]) > x_api.DM_MAX_CHARS:
             mark = "X 문구가 너무 김"
-        elif already_sent(r["username"]) and not force:
+        elif u["id"] in queued:
+            mark = "- 목록에 같은 계정이 또 있음(건너뜀)"
+        elif already_sent(u["id"]) and not force:
             mark = "- 이미 보냄(건너뜀, 다시 보내려면 --force)"
         shown = f"@{u['username']} ({u['name']})" if u else f"@{r['username']}"
         log(f"{i:>2}. {r['name']}  →  {shown}" + (f"   [{mark}]" if mark else ""))
@@ -110,6 +114,7 @@ def preview(path: str, force: bool = False, log=print) -> tuple[list[dict], str,
             problems.append(f"{r['name']}: {mark[2:]}")
         elif not mark:
             send.append({**r, "user_id": u["id"], "username": u["username"]})
+            queued.add(u["id"])
     log("-" * 60)
     log(f"보낼 사람: {len(send)}명, 예상 비용 약 ${len(send) * 0.015:.3f} (DM 1통 $0.015)")
     code = confirm_code(send)
@@ -122,10 +127,13 @@ def preview(path: str, force: bool = False, log=print) -> tuple[list[dict], str,
     return send, code, problems
 
 
-def send_all(rows: list[dict], gap: float = 3.0, log=print) -> tuple[int, list[str]]:
+def send_all(rows: list[dict], gap: float = 3.0, force: bool = False, log=print) -> tuple[int, list[str]]:
     """한 명씩 보내고 바로 기록한다. 같은 실패가 3번 연속이면 멈춘다."""
     ok, failed, streak = 0, [], 0
     for i, r in enumerate(rows):
+        if already_sent(r["user_id"]) and not force:
+            log(f"  건너뜀(이미 보냄): {r['name']}")
+            continue
         if i:
             time.sleep(gap)
         try:
