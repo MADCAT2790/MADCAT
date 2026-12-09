@@ -35,7 +35,7 @@ def _any_text(*words: str) -> re.Pattern:
 
 
 def launch(p, browser: str = "auto", headless: bool = False):
-    """snspost 전용 프로필로 브라우저를 연다. auto: 웨일 → (실패 시) 엣지.
+    """snspost 전용 프로필로 브라우저를 연다. auto = 웨일(실패하면 엣지로 넘어가지 않고 오류). 엣지는 --browser edge 로만.
     Application\\whale.exe 는 런처라서 바로 끝나므로, 버전 폴더의 whale.exe 를 쓴다.
     브라우저마다 프로필 폴더를 따로 둔다."""
     def _kwargs(name):
@@ -53,9 +53,7 @@ def launch(p, browser: str = "auto", headless: bool = False):
                 errors.append(f"웨일: {str(e).splitlines()[0]} (snspost 웨일 창이 이미 열려 있으면 닫고 다시 해 주세요)")
         else:
             errors.append("웨일: 실행 파일을 찾지 못함")
-    if browser in ("auto", "edge"):
-        if errors:
-            print("! 웨일을 열지 못해 엣지로 엽니다: " + " / ".join(errors))
+    if browser == "edge":
         try:
             return p.chromium.launch_persistent_context(channel="msedge", **_kwargs("edge"))
         except Exception as e:
