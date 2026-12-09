@@ -3,7 +3,7 @@
   snspost x setup                 X Client ID·Secret 입력(사용자가 직접, 화면에 안 보임)
   snspost x login                 브라우저에서 X 계정 승인(토큰은 자동 갱신)
   snspost x check                 키가 맞는지 계정 이름 확인
-  snspost x test                  회색 테스트 사진을 올렸다가 5초 뒤 바로 삭제
+  snspost x test                  회색 테스트 사진을 올리고, 확인 후 Enter 누르면 삭제
   snspost x delete --id 번호      게시물 삭제
   snspost x <폴더>                 미리보기만(게시 안 함) + 확인 코드 출력
   snspost x <폴더> --confirm 코드   미리보기와 내용이 같을 때만 게시

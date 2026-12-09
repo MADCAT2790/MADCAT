@@ -245,7 +245,7 @@ def delete_post(post_id: str) -> None:
 
 
 def test_post(log=print) -> str:
-    """작은 회색 사진 1장 + '테스트' 글을 올리고 몇 초 뒤 바로 지운다."""
+    """작은 회색 사진 1장 + '테스트' 글을 올리고, 사용자가 확인한 뒤 Enter를 누르면 지운다."""
     import time as _t
     from PIL import Image
 
@@ -256,7 +256,7 @@ def test_post(log=print) -> str:
     mid = upload_image(s, buf.getvalue(), "test.jpg")
     pid = create_post(s, f"snspost test {_t.strftime('%H%M%S')}", [mid])
     log(f"  테스트 게시 완료: https://x.com/i/status/{pid}")
-    _t.sleep(5)
+    input("  링크에서 게시물을 확인하신 뒤 Enter를 누르면 삭제합니다 (남기려면 Ctrl+C) ")
     delete_post(pid)
     log("  테스트 게시물 삭제 완료")
     return pid
