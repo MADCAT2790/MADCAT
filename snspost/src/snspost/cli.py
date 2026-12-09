@@ -3,6 +3,7 @@
   snspost x setup                 X Client ID·Secret 입력(사용자가 직접, 화면에 안 보임)
   snspost x login                 브라우저에서 X 계정 승인(토큰은 자동 갱신)
   snspost x check                 키가 맞는지 계정 이름 확인
+  snspost x credits               남은 X API 크레딧(달러)
   snspost x test                  회색 테스트 사진을 올리고, 확인 후 Enter 누르면 삭제
   snspost x delete --id 번호      게시물 삭제
   snspost x browser-login         (브라우저 방식) 전용 창에서 X 직접 로그인
@@ -159,6 +160,12 @@ def cmd_x(args) -> int:
     if args.target == "check":
         me = x_api.whoami()
         print(f"연결된 계정: @{me.get('username')} ({me.get('name')})")
+        return 0
+    if args.target == "credits":
+        c = x_api.credits()
+        print(f"남은 크레딧: ${c.get('total_balance', 0):.2f} (충전 ${c.get('prepaid_balance', 0):.2f} + 무료 ${c.get('free_balance', 0):.2f})")
+        for g in c.get("free_grants", []):
+            print(f"  무료 ${g.get('amount', 0):.2f} 만료 {g.get('expires_at', '없음')}")
         return 0
     if args.target == "browser-login":
         return 0 if x_browser.login(args.browser) else 1
@@ -318,7 +325,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     px = sub.add_parser("x", help="X(트위터)")
-    px.add_argument("target", help="setup | login | check | test | delete | forget | 게시물 폴더")
+    px.add_argument("target", help="setup | login | check | credits | test | delete | forget | 게시물 폴더")
     px.add_argument("--id", dest="post_id", help="delete 할 게시물 번호")
     px.add_argument("--via", choices=["api", "browser"], default="api", help="api(유료, 안정) / browser(무료, 전용 창 조작)")
     px.add_argument("--manual", action="store_true", help="(브라우저) 게시 직전까지만 채우고 게시는 직접 누름")

@@ -260,3 +260,8 @@ def test_post(log=print) -> str:
     delete_post(pid)
     log("  테스트 게시물 삭제 완료")
     return pid
+
+
+def credits() -> dict:
+    """남은 X API 크레딧(USD). GET /2/usage/credits"""
+    return _check(_session().get(f"{API}/usage/credits"), "크레딧 확인").get("data", {})

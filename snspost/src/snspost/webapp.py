@@ -300,6 +300,11 @@ class Handler(BaseHTTPRequestHandler):
             self._json(list_posts())
         elif u.path == "/api/post":
             self._json(post_detail(q["path"][0], q["platform"][0], q.get("fit", ["pad"])[0], q.get("reply", [""])[0]))
+        elif u.path == "/api/credits":
+            try:
+                self._json({"ok": True, **x_api.credits()})
+            except Exception as e:
+                self._json({"ok": False, "error": str(e)})
         elif u.path == "/api/job":
             with STATE.lock:
                 self._json(dict(STATE.job))

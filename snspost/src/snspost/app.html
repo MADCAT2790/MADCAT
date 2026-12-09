@@ -35,6 +35,12 @@
   .item .meta { display: flex; gap: 6px; align-items: center; color: var(--sub); font-size: 12px; }
   .chip { font-size: 11px; padding: 2px 7px; border-radius: 99px; background: #eef0f3; color: var(--sub); font-weight: 600; }
   .chip.done { background: var(--ok-weak); color: var(--ok); }
+  .credit { margin: 0 16px 12px; padding: 12px 14px; border-radius: 10px; background: #0f1419; color: #fff; cursor: pointer;
+            display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; }
+  .credit .cl { font-size: 11px; color: #9aa4b2; font-weight: 600; }
+  .credit .cv { font-size: 20px; font-weight: 700; letter-spacing: -0.3px; margin-top: 2px; }
+  .credit .cs { font-size: 11px; color: #9aa4b2; text-align: right; line-height: 1.5; }
+  .credit.low .cv { color: #ff8a8a; }
   .side .foot { border-top: 1px solid var(--line); padding: 12px 16px; display: flex; gap: 8px; }
   .ghost { flex: 1; border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 8px; color: var(--text); font-size: 13px; }
   .ghost:hover { background: #f3f5f8; }
@@ -144,6 +150,10 @@
     <div class="brand">SNS 업로드</div>
     <div class="root"><div class="path" id="rootPath">폴더를 골라 주세요</div><button class="linkbtn" id="pickRoot">변경</button></div>
     <div class="list" id="list"></div>
+    <div class="credit" id="credit" title="눌러서 새로 고침">
+      <div><div class="cl">X API 크레딧</div><div class="cv" id="creditVal">확인 중…</div></div>
+      <div class="cs" id="creditSub"></div>
+    </div>
     <div class="foot">
       <button class="ghost" id="xCheck">X 연결 확인</button>
       <button class="ghost" id="igLogin">인스타 로그인</button>
@@ -343,6 +353,7 @@ function watchJob(title) {
     $("#jbtns").innerHTML = `${res.url ? `<a class="go" style="text-decoration:none;padding:10px 18px;border-radius:10px" href="${res.url}" target="_blank">게시물 보기</a>` : ""}<button class="cancel" id="mNo">닫기</button>`;
     if (el) el.insertAdjacentHTML("beforebegin", `<div class="msg ${res.ok ? "ok" : "bad"}">${esc(res.message || "")}</div>`);
     $("#mNo").onclick = () => { closeModal(); loadPosts(); loadDetail(); };
+    loadCredits();
   };
   tick();
 }
@@ -356,9 +367,21 @@ $("#seg").onclick = e => {
 $("#pickRoot").onclick = async () => { toast("폴더 고르는 창이 떴습니다"); const d = await api("/api/pick-root", {}); state.sel = null; await loadPosts(); };
 $("#xCheck").onclick = async () => { const r = await api("/api/x-check", {}); if (r.ok) watchJob("X 연결 확인 중"); else toast(r.error); };
 $("#igLogin").onclick = async () => { const r = await api("/api/ig-login", {}); if (r.ok) watchJob("인스타 로그인 창 확인 중"); else toast(r.error); };
+async function loadCredits() {
+  $("#creditVal").textContent = "확인 중…";
+  const c = await api("/api/credits");
+  if (!c.ok) { $("#creditVal").textContent = "확인 불가"; $("#creditSub").textContent = "X 연결 확인 필요"; $("#credit").title = c.error || ""; return; }
+  const usd = n => "$" + Number(n || 0).toFixed(2);
+  $("#creditVal").textContent = usd(c.total_balance);
+  const posts = Math.floor((c.total_balance || 0) / 0.015);
+  $("#creditSub").innerHTML = `충전 ${usd(c.prepaid_balance)} · 무료 ${usd(c.free_balance)}<br>글 약 ${posts.toLocaleString()}개분`;
+  $("#credit").classList.toggle("low", (c.total_balance || 0) < 1);
+}
+$("#credit").onclick = loadCredits;
 setInterval(() => api("/api/job"), 10000);  // 앱이 열려 있다는 신호
 window.addEventListener("pagehide", () => navigator.sendBeacon("/api/bye?t=" + T, "{}"));
 loadPosts();
+loadCredits();
 </script>
 </body>
 </html>
