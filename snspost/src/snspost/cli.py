@@ -1,6 +1,7 @@
 """snspost: 게시물 폴더를 미리보기 → 확인 코드 → 게시.
 
-  snspost x setup                 X API 키 4개 입력(사용자가 직접, 화면에 안 보임)
+  snspost x setup                 X Client ID·Secret 입력(사용자가 직접, 화면에 안 보임)
+  snspost x login                 브라우저에서 X 계정 승인(토큰은 자동 갱신)
   snspost x check                 키가 맞는지 계정 이름 확인
   snspost x <폴더>                 미리보기만(게시 안 함) + 확인 코드 출력
   snspost x <폴더> --confirm 코드   미리보기와 내용이 같을 때만 게시
@@ -120,26 +121,34 @@ def _check_confirm(folder: PostFolder, args, extra: str = "", reply_text: str = 
 # ---------------- X ----------------
 def cmd_x(args) -> int:
     if args.target == "setup":
-        print("X 개발자 콘솔(console.x.com)에서 받은 값 4개를 차례로 붙여 넣어 주세요. 화면에는 보이지 않습니다.")
-        print("Access Token은 '읽기+쓰기(Read and write)' 권한으로 만든 것이어야 합니다.")
+        print("X 콘솔 > Keys and tokens > 'OAuth 2.0 키'의 Client ID와 Client Secret을 붙여 넣어 주세요.")
+        print("화면에는 보이지 않습니다. 붙여 넣기는 마우스 오른쪽 클릭으로 해 주세요.")
         for k in x_api.KEYS:
             v = getpass.getpass(f"{x_api.KEY_LABELS[k]}: ").strip()
-            if not v:
-                print("빈 값이라 멈춥니다.")
-                return 1
             if any(ord(c) < 32 for c in v):
                 print("붙여넣기가 제대로 안 됐습니다(Ctrl+V 대신 마우스 오른쪽 클릭으로 붙여 넣어 주세요).")
                 return 1
+            if not v:
+                if k == "client_id":
+                    print("빈 값이라 멈춥니다.")
+                    return 1
+                secrets.delete("x", k)
+                continue
             print(f"  → {len(v)}자, 끝 4자리 …{v[-4:]}")
             secrets.set("x", k, v)
-        print("윈도우 자격 증명 관리자에 저장했습니다. `snspost x check` 로 확인해 보세요.")
+        print("저장했습니다. 이어서 `snspost x login` 으로 계정 승인을 해 주세요.")
+        return 0
+    if args.target == "login":
+        x_api.login(args.redirect_uri)
+        me = x_api.whoami()
+        print(f"연결된 계정: @{me.get('username')} ({me.get('name')})")
         return 0
     if args.target == "check":
         me = x_api.whoami()
         print(f"연결된 계정: @{me.get('username')} ({me.get('name')})")
         return 0
     if args.target == "forget":
-        for k in x_api.KEYS:
+        for k in x_api.ALL_STORED + ["api_key", "api_secret", "access_token", "access_secret"]:
             secrets.delete("x", k)
         print("저장된 X 키를 지웠습니다.")
         return 0
@@ -239,7 +248,8 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     px = sub.add_parser("x", help="X(트위터)")
-    px.add_argument("target", help="setup | check | forget | 게시물 폴더")
+    px.add_argument("target", help="setup | login | check | forget | 게시물 폴더")
+    px.add_argument("--redirect-uri", default=x_api.REDIRECT_URI, help="X 앱에 등록한 콜백 주소")
     px.add_argument("--confirm", help="미리보기에서 받은 확인 코드")
     px.add_argument("--force", action="store_true", help="이미 올린 폴더도 다시 올림")
     px.add_argument("--reply-text", default="", help="사진 5장 이상일 때 답글에 붙일 글(기본: 없음)")

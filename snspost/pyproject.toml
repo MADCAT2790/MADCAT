@@ -5,7 +5,6 @@ description = "폴더(사진 + 글.txt)를 미리보기 후 확인 코드로 X·
 requires-python = ">=3.11"
 dependencies = [
     "requests>=2.31",
-    "requests-oauthlib>=2.0",
     "keyring>=25",
     "pillow>=10",
     "playwright>=1.45",

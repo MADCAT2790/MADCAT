@@ -19,11 +19,12 @@ uv tool install "git+https://github.com/MADCAT2790/MADCAT.git@main#subdirectory=
 - 사진: jpg, jpeg, png, webp. 파일 이름 순서(01, 02 …)대로 올라갑니다.
 - 글: `글.txt` 하나면 X와 인스타 공통. 따로 쓰려면 `x.txt`·`인스타.txt`, 또는 `글.txt` 안에 `[X]` / `[인스타]` 줄로 나눕니다.
 
-## X (공식 API)
-1. console.x.com 에서 앱을 만들고, 사용자 인증 설정에서 권한을 **Read and write** 로 바꿉니다.
-2. Keys and tokens 에서 API Key·Secret, Access Token·Secret 을 만듭니다(권한을 바꾼 뒤에 만들어야 쓰기가 됩니다).
-3. 크레딧을 충전합니다. 게시물 1개당 $0.015 (docs.x.com 요금표 기준).
-4. `snspost x setup` → 4개 값을 붙여 넣기, `snspost x check` 로 계정 확인.
+## X (공식 API, OAuth 2.0)
+2026-12-01 이후 만든 X 앱은 OAuth 1.0a를 쓸 수 없어서 OAuth 2.0 로그인을 씁니다.
+1. console.x.com 앱 설정의 사용자 인증 설정에서 권한 **Read and write**, 앱 유형 **Web App, Automated App or Bot**, Callback URI에 `http://127.0.0.1:8765/callback` 을 넣고 저장합니다.
+2. 크레딧을 충전합니다. 게시물 1개당 $0.015 (docs.x.com 요금표 기준).
+3. `snspost x setup` → Keys and tokens의 OAuth 2.0 Client ID·Client Secret 붙여 넣기(마우스 오른쪽 클릭).
+4. `snspost x login` → 브라우저에서 계정 승인. 토큰은 자동으로 갱신됩니다.
 
 ```powershell
 snspost x "C:\...\게시물폴더"                  # 미리보기 + 확인 코드
