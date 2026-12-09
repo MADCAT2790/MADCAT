@@ -426,6 +426,13 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(dm_detail())
             except Exception as e:
                 self._json({"ok": False, "path": p, "error": f"문구를 저장하지 못했습니다: {e}"})
+        elif u.path == "/api/dm-remove":
+            p = STATE.settings.get("dm_list")
+            try:
+                dm.remove_row(p, int(body["idx"]))
+                self._json(dm_detail())
+            except Exception as e:
+                self._json({"ok": False, "path": p, "error": f"빼지 못했습니다: {e}"})
         elif u.path == "/api/dm-send":
             self._json(dm_send(body))
         elif u.path == "/api/dm-open":

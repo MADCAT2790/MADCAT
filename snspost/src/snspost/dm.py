@@ -53,6 +53,21 @@ def load_list(path: str | Path) -> list[dict]:
     return out
 
 
+def remove_row(path: str | Path, idx: int) -> Path:
+    """목록 CSV에서 idx번째 줄(머리줄 제외)을 빼고, 뺀 줄은 옆 파일 '<이름>_뺀사람.csv'에 모아 둔다(되살릴 수 있게)."""
+    path = Path(path)
+    table = list(csv.reader(io.StringIO(read_text(path))))
+    row = table.pop(idx + 1)
+    side = path.with_name(path.stem + "_뺀사람.csv")
+    old = list(csv.reader(io.StringIO(read_text(side)))) if side.is_file() else [table[0]]
+    old.append(row)
+    for f, t in ((side, old), (path, table)):
+        buf = io.StringIO()
+        csv.writer(buf, lineterminator="\r\n").writerows(t)
+        f.write_text(buf.getvalue(), encoding="utf-8-sig")
+    return side
+
+
 def set_text(path: str | Path, idx: int, text: str) -> None:
     """목록 CSV의 idx번째 줄(머리줄 제외) 문구만 바꿔 저장한다. 다른 열·줄은 그대로."""
     path = Path(path)
