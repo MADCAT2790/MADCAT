@@ -127,6 +127,10 @@ def cmd_x(args) -> int:
             if not v:
                 print("빈 값이라 멈춥니다.")
                 return 1
+            if any(ord(c) < 32 for c in v):
+                print("붙여넣기가 제대로 안 됐습니다(Ctrl+V 대신 마우스 오른쪽 클릭으로 붙여 넣어 주세요).")
+                return 1
+            print(f"  → {len(v)}자, 끝 4자리 …{v[-4:]}")
             secrets.set("x", k, v)
         print("윈도우 자격 증명 관리자에 저장했습니다. `snspost x check` 로 확인해 보세요.")
         return 0
