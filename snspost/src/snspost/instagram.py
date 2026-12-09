@@ -78,7 +78,14 @@ class _CdpContext:
 
     def close(self):
         try:
+            # 웨일 실행 파일이 다른 프로세스로 넘겨주고 먼저 끝나는 경우가 있어, 연결로 직접 종료한다
+            self._browser.new_browser_cdp_session().send("Browser.close")
+        except Exception:
+            pass
+        try:
             self._browser.close()
+        except Exception:
+            pass
         finally:
             if self._proc.poll() is None:
                 self._proc.terminate()
@@ -104,12 +111,13 @@ def _launch_cdp(p, exe: str, profile: Path):
             urllib.request.urlopen(f"http://127.0.0.1:{port}/json/version", timeout=2).read()
             break
         except Exception:
-            if proc.poll() is not None:
-                raise RuntimeError("웨일이 바로 종료됐습니다(이미 열린 웨일이 같은 프로필을 쓰는지 확인).")
+            # 관리자 PowerShell 등에서는 웨일이 일반 권한으로 다시 실행되며 첫 프로세스가 바로 끝난다.
+            # 그래도 새 웨일이 포트를 열 수 있으니 시간 안에는 계속 기다린다.
             time.sleep(0.5)
     else:
-        proc.terminate()
-        raise RuntimeError("웨일 디버그 포트에 연결하지 못했습니다.")
+        if proc.poll() is None:
+            proc.terminate()
+        raise RuntimeError("웨일 디버그 포트에 연결하지 못했습니다. 관리자 권한이 아닌 일반 PowerShell에서 실행해 보세요.")
     browser = p.chromium.connect_over_cdp(f"http://127.0.0.1:{port}")
     return _CdpContext(browser, proc)
 
