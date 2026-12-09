@@ -71,6 +71,7 @@
   .g2 { grid-template-columns: 1fr 1fr; grid-template-rows: minmax(0, 1fr); height: 300px; }
   .g3 { grid-template-columns: 1fr 1fr; grid-template-rows: repeat(2, minmax(0, 1fr)); height: 300px; } .g3 img:first-child { grid-row: span 2; }
   .g4 { grid-template-columns: 1fr 1fr; grid-template-rows: repeat(2, minmax(0, 1fr)); height: 340px; }
+  .gmany { grid-template-columns: repeat(3, 1fr); grid-auto-rows: 170px; }
   .thread { border-top: 1px solid var(--line); padding: 14px 18px; display: grid; grid-template-columns: 38px 1fr; gap: 10px; }
   .thread .line { width: 2px; background: var(--line); margin: 0 auto; }
   .thread .lbl { color: var(--sub); font-size: 12px; margin-bottom: 6px; }
@@ -229,7 +230,7 @@ async function loadDetail() {
 function previewX(d) {
   const groups = [];
   d.images.forEach(im => (groups[im.group] = groups[im.group] || []).push(im));
-  const gridOf = g => `<div class="grid g${g.length}">${g.map(im => `<img src="${img(im.path, 700)}" title="${esc(im.name)}">`).join("")}</div>`;
+  const gridOf = g => `<div class="grid ${g.length <= 4 ? "g" + g.length : "gmany"}">${g.map(im => `<img src="${img(im.path, 700)}" title="${esc(im.name)}">`).join("")}</div>`;
   let html = `<div class="card"><div class="post">
     <div class="who"><div class="avatar" style="background:#0f1419">X</div><div><div class="h">MADCAT009</div><div class="s">${ACCOUNTS.x}</div></div></div>
     <div class="caption">${tagify(d.text)}</div>${gridOf(groups[0] || [])}</div>`;
@@ -270,7 +271,7 @@ function renderDetail() {
   const msgs = [
     ...d.problems.map(t => `<div class="msg bad">✕ ${esc(t)}</div>`),
     ...d.notes.map(t => `<div class="msg info">ⓘ ${esc(t)}</div>`),
-    ...d.posted.map(r => `<div class="msg warn">이미 올린 게시물입니다 (${esc((r.time || "").replace("T", " "))})${r.url ? ` · <a href="${r.url}" target="_blank">보기</a>` : ""}</div>`),
+    ...d.posted.map(r => `<div class="msg warn">이미 올린 게시물입니다 (${esc((r.time || "").replace("T", " "))})${r.url ? ` · <a href="${r.url}" target="_blank">보기</a>` : ""} · <a href="#" class="unmark">지우고 다시 올리기</a></div>`),
   ].join("");
   const isX = state.plat === "x";
   const opts = isX ? `
@@ -309,6 +310,7 @@ function bindDetail() {
   $("#openFolder").onclick = () => api("/api/open-folder", { path: state.sel });
   $("#reload").onclick = () => { loadPosts(); loadDetail(); };
   $("#publish").onclick = confirmPublish;
+  document.querySelectorAll(".unmark").forEach(a => a.onclick = e => { e.preventDefault(); askUnmark(); });
 }
 
 function modal(html) { $("#modal").innerHTML = html; $("#veil").classList.add("on"); }
@@ -330,11 +332,30 @@ function confirmPublish(force = false) {
   $("#mGo").onclick = () => startPublish(force);
 }
 
+function askUnmark() {
+  const d = state.detail, isX = d.platform === "x";
+  const hasIds = isX && d.posted.some(r => r.ids && r.ids.length);
+  modal(`<h2>올림 기록을 지울까요?</h2>
+    <div class="hint">${isX ? "기록을 지우면 다시 올릴 수 있습니다." : "인스타 글은 인스타에서 직접 지워 주세요. 여기서는 기록만 지웁니다."}</div>
+    <div class="btns" style="flex-wrap:wrap">
+      <button class="cancel" id="mNo">취소</button>
+      ${hasIds ? `<button class="cancel" id="mOnly">기록만 지우기 (이미 지움)</button><button class="go" id="mDel">X에서 삭제하고 기록 지우기</button>`
+               : `<button class="go" id="mOnly">기록 지우기</button>`}
+    </div>`);
+  const run = async delete_x => {
+    const r = await api("/api/unmark", { path: d.path, platform: d.platform, delete_x });
+    if (r.ok) watchJob("기록 지우는 중"); else toast(r.error);
+  };
+  $("#mNo").onclick = closeModal;
+  $("#mOnly").onclick = () => run(false);
+  if (hasIds) $("#mDel").onclick = () => run(true);
+}
+
 async function startPublish(force) {
   const r = await api("/api/publish", { path: state.detail.path, platform: state.detail.platform, code: state.detail.code, fit: state.fit,
                                         reply: state.reply, manual: state.manual, force });
   if (!r.ok) {
-    if (r.already && confirm("이미 올린 게시물입니다. 그래도 다시 올릴까요?")) return startPublish(true);
+    if (r.already) return askUnmark();
     modal(`<h2>올리지 않았습니다</h2><div class="msg bad">${esc(r.error)}</div><div class="btns" style="margin-top:16px"><button class="cancel" id="mNo">닫기</button></div>`);
     $("#mNo").onclick = () => { closeModal(); loadDetail(); };
     return;

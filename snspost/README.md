@@ -36,7 +36,7 @@ snspost x browser-login                                   # 전용 창에서 직
 snspost x "C:\...\게시물폴더" --via browser               # 미리보기
 snspost x "C:\...\게시물폴더" --via browser --confirm 코드  # 게시(--manual: 게시 버튼은 직접)
 ```
-한 게시물에 사진 4장까지라서, 5장 이상이면 4장씩 나눠 답글로 이어 올립니다(`--reply-text` 로 답글 글 지정). 5MB 넘는 사진은 올릴 때만 줄입니다.
+한 게시물에 사진 20장까지라서(2026-11 X 변경), 21장 이상이면 20장씩 나눠 답글로 이어 올립니다(`--reply-text` 로 답글 글 지정). 5MB 넘는 사진은 올릴 때만 줄입니다.
 
 ## 인스타그램 (공식 API)
 필요한 것: 프로페셔널(크리에이터) 계정, Meta 개발자 앱의 Instagram 토큰, cloudflared.

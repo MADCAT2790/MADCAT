@@ -118,6 +118,15 @@ class PostFolder:
     def already_posted(self) -> list[dict]:
         return [r for r in self._all_records() if r.get("platform") == self.platform and r.get("folder") == str(self.path)]
 
+    def remove_records(self) -> list[dict]:
+        """이 폴더·플랫폼의 게시 기록을 지우고, 지운 기록을 돌려준다(삭제 후 다시 올릴 때)."""
+        recs = self._all_records()
+        mine = lambda r: r.get("platform") == self.platform and r.get("folder") == str(self.path)
+        removed = [r for r in recs if mine(r)]
+        if removed:
+            RECORD_FILE.write_text(json.dumps([r for r in recs if not mine(r)], ensure_ascii=False, indent=2), encoding="utf-8")
+        return removed
+
     def add_record(self, info: dict) -> None:
         recs = self._all_records()
         recs.append({"platform": self.platform, "folder": str(self.path),

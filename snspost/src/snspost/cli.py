@@ -54,7 +54,7 @@ def preview(folder: PostFolder, extra: str = "", reply_text: str = "") -> tuple[
             label = "본 게시물" if i == 0 else f"답글 {i}"
             print(f"{label}: " + ", ".join(f"{p.name}({_mb(p)})" for p in g))
         if len(groups) > 1:
-            warnings.append(f"사진이 {len(folder.images)}장이라 4장씩 나눠 답글 {len(groups) - 1}개로 이어 올립니다.")
+            warnings.append(f"사진이 {len(folder.images)}장이라 {x_api.MAX_IMAGES}장씩 나눠 답글 {len(groups) - 1}개로 이어 올립니다.")
             print(f"답글 글: {reply_text or '(없음)'}")
             rn = x_api.weighted_length(reply_text)
             if rn > x_api.MAX_WEIGHT:

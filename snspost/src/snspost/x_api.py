@@ -9,7 +9,7 @@ from pathlib import Path
 from . import secrets
 
 API = "https://api.x.com/2"
-MAX_IMAGES = 4                 # docs.x.com media best practices: 한 게시물 사진 4장
+MAX_IMAGES = 20                # docs.x.com media best practices(2026-11 변경): 한 게시물 사진 20장
 MAX_IMAGE_BYTES = 5 * 1024 * 1024  # 사진 5MB
 MAX_WEIGHT = 280               # 일반 계정 기준(가중 글자 수)
 KEYS = ["client_id", "client_secret"]
@@ -43,7 +43,7 @@ def weighted_length(text: str) -> int:
 
 
 def split_images(images: list[Path]) -> list[list[Path]]:
-    """4장씩 나눈다. 첫 묶음은 본 게시물, 나머지는 답글(타래)."""
+    """MAX_IMAGES장씩 나눈다. 첫 묶음은 본 게시물, 나머지는 답글(타래)."""
     return [images[i:i + MAX_IMAGES] for i in range(0, len(images), MAX_IMAGES)]
 
 
@@ -222,7 +222,7 @@ def create_post(s, text: str, media_ids: list[str], reply_to: str | None = None)
 
 
 def post_thread(images: list[Path], text: str, reply_text: str = "", log=print, ids: list[str] | None = None) -> list[str]:
-    """첫 게시물(글 + 사진 4장) 뒤에 남은 사진을 4장씩 답글로 단다.
+    """첫 게시물(글 + 사진 MAX_IMAGES장) 뒤에 남은 사진을 MAX_IMAGES장씩 답글로 단다.
     ids 에 게시된 ID를 바로바로 넣으므로, 중간에 실패해도 어디까지 올라갔는지 남는다."""
     s = _session()
     if ids is None:

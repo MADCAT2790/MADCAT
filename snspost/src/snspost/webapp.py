@@ -128,7 +128,7 @@ def post_detail(path: str, plat: str, fit: str = "pad", reply: str = "") -> dict
         if n > x_api.MAX_WEIGHT:
             problems.append(f"글이 {n - x_api.MAX_WEIGHT}자 넘칩니다")
         if len(groups) > 1:
-            notes.append(f"사진 {len(folder.images)}장이라 4장씩 나눠 답글 {len(groups) - 1}개로 이어 올립니다")
+            notes.append(f"사진 {len(folder.images)}장이라 {x_api.MAX_IMAGES}장씩 나눠 답글 {len(groups) - 1}개로 이어 올립니다")
             rn = x_api.weighted_length(reply)
             if rn > x_api.MAX_WEIGHT:
                 problems.append("답글 글이 너무 깁니다")
@@ -156,7 +156,7 @@ def post_detail(path: str, plat: str, fit: str = "pad", reply: str = "") -> dict
         "ok": True, "platform": plat, "name": folder.path.name, "path": str(folder.path),
         "text": folder.text, "text_source": folder.text_source, "images": images,
         "count": count, "notes": notes, "problems": problems,
-        "posted": [{"time": r.get("time"), "url": r.get("url")} for r in done],
+        "posted": [{"time": r.get("time"), "url": r.get("url"), "ids": r.get("ids") or []} for r in done],
         "code": folder.confirm_code(extra),
     }
 
@@ -189,7 +189,7 @@ def publish(body: dict) -> dict:
     if detail["posted"] and not body.get("force"):
         return {"ok": False, "error": "이미 올린 게시물입니다.", "already": True}
     with STATE.lock:
-        STATE.job = {"running": True, "log": [], "result": None, "stoppable": plat == "ig" and bool(body.get("manual"))}
+        STATE.job = {"running": True, "log": [], "result": None, "stoppable": plat == "instagram" and bool(body.get("manual"))}
         STATE.stop.clear()
     threading.Thread(target=_run, args=(plat, path, fit, reply, bool(body.get("manual"))), daemon=True).start()
     return {"ok": True}
@@ -243,6 +243,21 @@ def _bg(fn) -> dict:
             STATE.job["result"] = result
     threading.Thread(target=run, daemon=True).start()
     return {"ok": True}
+
+
+def unmark(path: Path, plat: str, delete_x: bool) -> dict:
+    folder = PostFolder(path=path.resolve(), platform=plat)
+    if plat == "x" and delete_x:
+        for r in folder.already_posted():
+            for pid in r.get("ids") or []:
+                try:
+                    x_api.delete_post(pid)
+                    STATE.log(f"  X 글 삭제: {pid}")
+                except Exception as e:  # 이미 지운 글이면 넘어간다
+                    STATE.log(f"  ! {pid} 삭제 못 함(이미 지웠을 수 있음): {e}")
+    n = len(folder.remove_records())
+    STATE.log(f"  올림 기록 {n}개 지움")
+    return {"ok": True, "message": "기록을 지웠습니다. 이제 다시 올릴 수 있습니다."}
 
 
 def x_check() -> dict:
@@ -356,11 +371,17 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"ok": True})
         elif u.path == "/api/mark-posted":
             p = Path(body["path"])
-            if not STATE.allowed(p) or body.get("platform") not in ("x", "ig"):
+            if not STATE.allowed(p) or body.get("platform") not in ("x", "instagram"):
                 self._json({"ok": False, "error": "허용되지 않은 폴더입니다."})
             else:
                 PostFolder.load(str(p), body["platform"]).add_record({"via": "manual"})
                 self._json({"ok": True})
+        elif u.path == "/api/unmark":
+            p = Path(body["path"])
+            if not STATE.allowed(p) or body.get("platform") not in ("x", "instagram"):
+                self._json({"ok": False, "error": "허용되지 않은 폴더입니다."})
+            else:
+                self._json(_bg(lambda: unmark(p, body["platform"], bool(body.get("delete_x")))))
         elif u.path == "/api/x-check":
             self._json(_bg(x_check))
         elif u.path == "/api/ig-login":
