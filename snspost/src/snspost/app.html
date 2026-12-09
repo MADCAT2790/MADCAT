@@ -356,7 +356,8 @@ $("#seg").onclick = e => {
 $("#pickRoot").onclick = async () => { toast("폴더 고르는 창이 떴습니다"); const d = await api("/api/pick-root", {}); state.sel = null; await loadPosts(); };
 $("#xCheck").onclick = async () => { const r = await api("/api/x-check", {}); if (r.ok) watchJob("X 연결 확인 중"); else toast(r.error); };
 $("#igLogin").onclick = async () => { const r = await api("/api/ig-login", {}); if (r.ok) watchJob("인스타 로그인 창 확인 중"); else toast(r.error); };
-setInterval(() => api("/api/job"), 15000);  // 앱이 열려 있다는 신호
+setInterval(() => api("/api/job"), 10000);  // 앱이 열려 있다는 신호
+window.addEventListener("pagehide", () => navigator.sendBeacon("/api/bye?t=" + T, "{}"));
 loadPosts();
 </script>
 </body>

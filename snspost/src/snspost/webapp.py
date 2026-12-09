@@ -57,6 +57,7 @@ class State:
         self.lock = threading.Lock()
         self.job: dict = {"running": False, "log": [], "result": None}
         self.last_ping = time.time()
+        self.closing = 0.0
 
     @property
     def root(self) -> Path | None:
@@ -318,6 +319,10 @@ class Handler(BaseHTTPRequestHandler):
             return
         n = int(self.headers.get("Content-Length") or 0)
         body = json.loads(self.rfile.read(n) or b"{}")
+        if u.path == "/api/bye":
+            STATE.closing = time.time()
+            self._json({"ok": True})
+            return
         if u.path == "/api/pick-root":
             p = pick_root()
             if p:
@@ -368,10 +373,12 @@ def main(open_window: bool = True, port: int = 0) -> None:
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     # 화면이 1분 넘게 신호를 안 보내고, 작업도 없으면 끝낸다
     while True:
-        time.sleep(5)
+        time.sleep(2)
         with STATE.lock:
             busy = STATE.job["running"]
-        if not busy and time.time() - STATE.last_ping > 60:
+        idle = time.time() - STATE.last_ping
+        # 창을 닫으면(bye) 몇 초 안에, 신호가 끊기면 40초 뒤에 끝낸다(재설치할 때 파일이 잠기지 않게)
+        if not busy and ((STATE.closing and STATE.closing >= STATE.last_ping and idle > 3) or idle > 40):
             break
     srv.shutdown()
 
