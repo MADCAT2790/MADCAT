@@ -135,11 +135,11 @@ def cmd_x(args) -> int:
     _XARGS = args
     if args.target == "setup":
         print("X 콘솔 > Keys and tokens > 'OAuth 2.0 키'의 Client ID와 Client Secret을 붙여 넣어 주세요.")
-        print("화면에는 보이지 않습니다. 붙여 넣기는 마우스 오른쪽 클릭으로 해 주세요.")
+        print("화면에는 보이지 않습니다. " + ("붙여 넣기는 Cmd+V 로 해 주세요." if sys.platform == "darwin" else "붙여 넣기는 마우스 오른쪽 클릭으로 해 주세요."))
         for k in x_api.KEYS:
             v = getpass.getpass(f"{x_api.KEY_LABELS[k]}: ").strip()
             if any(ord(c) < 32 for c in v):
-                print("붙여넣기가 제대로 안 됐습니다(Ctrl+V 대신 마우스 오른쪽 클릭으로 붙여 넣어 주세요).")
+                print("붙여넣기가 제대로 안 됐습니다" + ("(Cmd+V 로 다시 붙여 넣어 주세요)." if sys.platform == "darwin" else "(Ctrl+V 대신 마우스 오른쪽 클릭으로 붙여 넣어 주세요)."))
                 return 1
             if not v:
                 if k == "client_id":
@@ -277,7 +277,7 @@ def cmd_app(args) -> int:
 
 
 def cmd_shortcut(args) -> int:
-    """바탕화면에 'SNS 업로드' 바로가기를 만든다(윈도우)."""
+    """바탕화면에 'SNS 업로드' 바로가기를 만든다(윈도우: .lnk, 맥: .app)."""
     import os
     import shutil
     import subprocess
@@ -286,8 +286,10 @@ def cmd_shortcut(args) -> int:
     if not exe:
         print("snspost-app 실행 파일을 찾지 못했습니다. uv tool install 을 다시 해 주세요.")
         return 1
+    if sys.platform == "darwin":
+        return _mac_shortcut(exe)
     if sys.platform != "win32":
-        print(f"윈도우 전용입니다. 실행 파일: {exe}")
+        print(f"윈도우·맥 전용입니다. 실행 파일: {exe}")
         return 1
     from importlib import resources
 
@@ -304,6 +306,38 @@ def cmd_shortcut(args) -> int:
     )
     subprocess.run(["powershell", "-NoProfile", "-Command", ps], check=True)
     print("바탕화면에 'SNS 업로드' 바로가기를 만들었습니다.")
+    return 0
+
+
+def _mac_shortcut(exe: str) -> int:
+    """맥: ~/Applications 에 'SNS 업로드.app' 을 만들고 바탕화면에 가상본(심볼릭 링크)을 둔다."""
+    import os
+    import plistlib
+    import shlex
+    import subprocess
+    from importlib import resources
+
+    home = Path(os.path.expanduser("~"))
+    app = home / "Applications" / "SNS 업로드.app"
+    macos, res = app / "Contents" / "MacOS", app / "Contents" / "Resources"
+    macos.mkdir(parents=True, exist_ok=True)
+    res.mkdir(parents=True, exist_ok=True)
+    run = macos / "run"
+    run.write_text(f"#!/bin/sh\nexec {shlex.quote(exe)}\n", encoding="utf-8")
+    run.chmod(0o755)
+    info = {"CFBundleName": "SNS 업로드", "CFBundleDisplayName": "SNS 업로드", "CFBundleExecutable": "run",
+            "CFBundleIdentifier": "local.snspost.app", "CFBundlePackageType": "APPL", "CFBundleVersion": "1"}
+    png = res / "icon.png"
+    png.write_bytes(resources.files("snspost").joinpath("icon64.png").read_bytes())
+    icns = res / "icon.icns"
+    if subprocess.run(["sips", "-s", "format", "icns", str(png), "--out", str(icns)], capture_output=True).returncode == 0:
+        info["CFBundleIconFile"] = "icon"
+    with open(app / "Contents" / "Info.plist", "wb") as f:
+        plistlib.dump(info, f)
+    link = home / "Desktop" / "SNS 업로드.app"
+    if not link.exists():
+        link.symlink_to(app)
+    print(f"'SNS 업로드' 앱을 만들었습니다: {app} (바탕화면에도 두었습니다)")
     return 0
 
 
