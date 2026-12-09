@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>SNS 업로드</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg: #f5f6f8; --panel: #ffffff; --line: #e6e8ec; --text: #16181d; --sub: #6b7280; --faint: #9aa1ac;
+    --accent: #2f6fed; --accent-weak: #eaf1ff; --ok: #12a150; --ok-weak: #e7f6ee; --warn: #b7791f; --warn-weak: #fdf5e6;
+    --bad: #d93a3a; --bad-weak: #fdecec; --x: #0f1419; --ig: #d6246e;
+    --r: 12px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; font-size: 14px;
+         color: var(--text); background: var(--bg); -webkit-font-smoothing: antialiased; }
+  button { font: inherit; cursor: pointer; }
+  .app { display: grid; grid-template-columns: 300px 1fr; height: 100vh; }
+
+  /* 사이드바 */
+  .side { background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  .brand { padding: 20px 20px 12px; font-weight: 700; font-size: 17px; letter-spacing: -0.2px; }
+  .root { margin: 0 16px 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg);
+          display: flex; gap: 8px; align-items: center; }
+  .root .path { flex: 1; min-width: 0; color: var(--sub); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+  .linkbtn { border: 0; background: none; color: var(--accent); font-weight: 600; padding: 2px 4px; font-size: 13px; }
+  .list { flex: 1; overflow: auto; padding: 4px 10px 16px; }
+  .grp { padding: 14px 12px 6px; font-size: 12px; font-weight: 700; color: var(--faint); letter-spacing: .2px; }
+  .item { padding: 12px 12px; border-radius: 10px; cursor: pointer; display: grid; gap: 6px; border: 1px solid transparent; }
+  .item:hover { background: #f3f5f8; }
+  .item.sel { background: var(--accent-weak); border-color: #cfdcfb; }
+  .item .nm { font-weight: 600; line-height: 1.35; word-break: keep-all; }
+  .item .meta { display: flex; gap: 6px; align-items: center; color: var(--sub); font-size: 12px; }
+  .chip { font-size: 11px; padding: 2px 7px; border-radius: 99px; background: #eef0f3; color: var(--sub); font-weight: 600; }
+  .chip.done { background: var(--ok-weak); color: var(--ok); }
+  .credit { margin: 0 16px 12px; padding: 12px 14px; border-radius: 10px; background: #0f1419; color: #fff; cursor: pointer;
+            display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; }
+  .upd { display: none; margin: 0 16px 10px; padding: 10px 12px; border-radius: 10px; background: var(--accent-weak); color: var(--accent);
+         font-size: 13px; font-weight: 600; align-items: center; justify-content: space-between; gap: 8px; }
+  .upd.on { display: flex; }
+  .upd button { border: 0; background: var(--accent); color: #fff; border-radius: 8px; padding: 6px 10px; font-weight: 700; font-size: 12px; }
+  .brand small { font-size: 11px; color: var(--faint); font-weight: 600; margin-left: 6px; }
+  .credit .cl { font-size: 11px; color: #9aa4b2; font-weight: 600; }
+  .credit .cv { font-size: 20px; font-weight: 700; letter-spacing: -0.3px; margin-top: 2px; }
+  .credit .cs { font-size: 11px; color: #9aa4b2; text-align: right; line-height: 1.5; }
+  .credit.low .cv { color: #ff8a8a; }
+  .side .foot { border-top: 1px solid var(--line); padding: 12px 16px; display: flex; gap: 8px; }
+  .ghost { flex: 1; border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 8px; color: var(--text); font-size: 13px; }
+  .ghost:hover { background: #f3f5f8; }
+
+  /* 본문 */
+  .main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .top { display: flex; align-items: center; gap: 16px; padding: 18px 28px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  .top h1 { font-size: 18px; margin: 0; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: -0.3px; }
+  .seg { display: inline-flex; background: #eef0f3; border-radius: 10px; padding: 3px; }
+  .seg button { border: 0; background: none; padding: 7px 18px; border-radius: 8px; font-weight: 600; color: var(--sub); }
+  .seg button.on { background: var(--panel); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .content { flex: 1; overflow: auto; padding: 24px 28px 40px; display: grid; grid-template-columns: minmax(0, 560px) minmax(300px, 1fr); gap: 24px; align-items: start; }
+  .empty { margin: auto; color: var(--sub); text-align: center; padding: 80px 20px; }
+  .empty b { display: block; color: var(--text); font-size: 16px; margin-bottom: 6px; }
+
+  /* 미리보기 카드 */
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+  .post { padding: 16px 18px; }
+  .who { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .avatar { width: 38px; height: 38px; border-radius: 50%; background: #dfe3ea; display: grid; place-items: center; font-weight: 700; color: #fff; font-size: 13px; }
+  .who .h { font-weight: 700; }
+  .who .s { color: var(--sub); font-size: 13px; }
+  .caption { white-space: pre-wrap; line-height: 1.55; word-break: break-word; }
+  .caption .tag { color: var(--accent); }
+  .grid { margin-top: 12px; display: grid; gap: 3px; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); }
+  .grid img { width: 100%; height: 100%; min-height: 0; min-width: 0; object-fit: cover; display: block; background: #eee; }
+  .g1 { grid-template-columns: 1fr; } .g1 img { max-height: 520px; object-fit: contain; background: #f2f3f5; }
+  .g2 { grid-template-columns: 1fr 1fr; grid-template-rows: minmax(0, 1fr); height: 300px; }
+  .g3 { grid-template-columns: 1fr 1fr; grid-template-rows: repeat(2, minmax(0, 1fr)); height: 300px; } .g3 img:first-child { grid-row: span 2; }
+  .g4 { grid-template-columns: 1fr 1fr; grid-template-rows: repeat(2, minmax(0, 1fr)); height: 340px; }
+  .gmany { grid-template-columns: repeat(3, 1fr); grid-auto-rows: 170px; }
+  .thread { border-top: 1px solid var(--line); padding: 14px 18px; display: grid; grid-template-columns: 38px 1fr; gap: 10px; }
+  .thread .line { width: 2px; background: var(--line); margin: 0 auto; }
+  .thread .lbl { color: var(--sub); font-size: 12px; margin-bottom: 6px; }
+
+  .ig-frame { position: relative; background: #f2f3f5; aspect-ratio: var(--ratio, 4/5); }
+  .ig-frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  .nav { position: absolute; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; border-radius: 50%; border: 0;
+         background: rgba(255,255,255,.92); box-shadow: 0 1px 4px rgba(0,0,0,.2); font-size: 18px; line-height: 1; }
+  .nav.l { left: 10px; } .nav.r { right: 10px; }
+  .count { position: absolute; top: 10px; right: 10px; background: rgba(0,0,0,.6); color: #fff; font-size: 12px; padding: 3px 9px; border-radius: 99px; }
+  .dots { display: flex; gap: 5px; justify-content: center; padding: 10px 0 2px; }
+  .dots i { width: 6px; height: 6px; border-radius: 50%; background: #cfd4dc; }
+  .dots i.on { background: var(--accent); }
+  .strip { display: flex; gap: 6px; padding: 10px 18px 14px; overflow-x: auto; }
+  .strip img { width: 56px; height: 70px; object-fit: cover; border-radius: 6px; border: 2px solid transparent; cursor: pointer; opacity: .75; }
+  .strip img.on { border-color: var(--accent); opacity: 1; }
+
+  /* 오른쪽 패널 */
+  .panel { display: grid; gap: 16px; position: sticky; top: 0; }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 16px 18px; }
+  .box h3 { margin: 0 0 12px; font-size: 13px; color: var(--sub); font-weight: 600; }
+  .meter { height: 8px; background: #eef0f3; border-radius: 99px; overflow: hidden; margin: 8px 0 6px; }
+  .meter i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+  .meter.over i { background: var(--bad); }
+  .num { font-size: 22px; font-weight: 700; letter-spacing: -0.5px; }
+  .num small { font-size: 13px; color: var(--sub); font-weight: 500; }
+  .hint { color: var(--faint); font-size: 12px; }
+  .msg { display: flex; gap: 8px; padding: 9px 11px; border-radius: 8px; font-size: 13px; line-height: 1.45; margin-top: 8px; }
+  .msg.info { background: #f3f5f8; color: #3f4654; }
+  .msg.warn { background: var(--warn-weak); color: var(--warn); display: block; }
+  .msg.bad { background: var(--bad-weak); color: var(--bad); }
+  .msg.ok { background: var(--ok-weak); color: var(--ok); }
+  .opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; }
+  .opt + .opt { border-top: 1px solid var(--line); }
+  .opt .t { font-weight: 600; } .opt .d { color: var(--sub); font-size: 12px; margin-top: 2px; }
+  .mini { display: inline-flex; background: #eef0f3; border-radius: 8px; padding: 2px; }
+  .mini button { white-space: nowrap; border: 0; background: none; padding: 5px 10px; border-radius: 6px; font-size: 12px; color: var(--sub); font-weight: 600; }
+  .mini button.on { background: var(--panel); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .switch { position: relative; width: 40px; height: 22px; flex: none; }
+  .switch input { display: none; }
+  .switch span { position: absolute; inset: 0; background: #cfd4dc; border-radius: 99px; transition: .15s; }
+  .switch span::after { content: ""; position: absolute; width: 18px; height: 18px; left: 2px; top: 2px; background: #fff; border-radius: 50%; transition: .15s; }
+  .switch input:checked + span { background: var(--accent); }
+  .switch input:checked + span::after { left: 20px; }
+  input[type=text], input[type=password] { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; margin-top: 6px; }
+  .actions { display: grid; gap: 8px; }
+  .row { display: flex; gap: 8px; }
+  .primary { border: 0; border-radius: 10px; padding: 13px; font-weight: 700; font-size: 15px; color: #fff; background: var(--x); }
+  .primary.ig { background: linear-gradient(90deg, #f58529, #dd2a7b 55%, #8134af); }
+  .primary:disabled { background: #c9ced6; cursor: not-allowed; }
+
+  /* 확인 창, 진행 상태 */
+  .veil { position: fixed; inset: 0; background: rgba(15,20,30,.45); display: none; place-items: center; z-index: 10; }
+  .veil.on { display: grid; }
+  .modal { background: var(--panel); border-radius: 16px; width: 440px; max-width: calc(100vw - 40px); padding: 24px; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+  .modal h2 { margin: 0 0 6px; font-size: 18px; }
+  .modal .sum { margin: 14px 0 18px; border: 1px solid var(--line); border-radius: 10px; }
+  .modal .sum div { display: flex; justify-content: space-between; padding: 9px 12px; gap: 12px; }
+  .modal .sum div + div { border-top: 1px solid var(--line); }
+  .modal .sum span:first-child { color: var(--sub); }
+  .modal .sum span:last-child { font-weight: 600; text-align: right; }
+  .modal .btns { display: flex; gap: 8px; justify-content: flex-end; }
+  .modal .btns button { border-radius: 10px; padding: 10px 18px; font-weight: 600; }
+  .cancel { border: 1px solid var(--line); background: var(--panel); }
+  .go { border: 0; background: var(--accent); color: #fff; }
+  .log { margin-top: 12px; background: #0f1419; color: #d7dde6; border-radius: 10px; padding: 12px; font: 12px/1.6 Consolas, monospace; max-height: 220px; overflow: auto; white-space: pre-wrap; }
+  .spinner { width: 16px; height: 16px; border: 2px solid #cfd4dc; border-top-color: var(--accent); border-radius: 50%; animation: s 0.8s linear infinite; display: inline-block; vertical-align: -3px; margin-right: 6px; }
+  @keyframes s { to { transform: rotate(360deg); } }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #16181d; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 13px; display: none; z-index: 20; }
+  .toast.on { display: block; }
+  a { color: var(--accent); }
+  .dmnav { margin: 0 16px 8px; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel);
+           font-weight: 600; text-align: left; display: flex; justify-content: space-between; align-items: center; }
+  .dmnav:hover { background: #f3f5f8; }
+  .dmnav.sel { background: var(--accent-weak); border-color: #cfdcfb; }
+  .dmtable { width: 100%; border-collapse: collapse; }
+  .dmtable th { text-align: left; font-size: 12px; color: var(--sub); font-weight: 600; padding: 10px 12px; border-bottom: 1px solid var(--line); background: #fafbfc; }
+  .dmtable td { padding: 11px 12px; border-bottom: 1px solid var(--line); vertical-align: top; line-height: 1.5; }
+  .dmtable tr:last-child td { border-bottom: 0; }
+  .dmtable .who2 b { display: block; } .dmtable .who2 span { color: var(--sub); font-size: 12px; }
+  .dmtable .txt { white-space: pre-wrap; word-break: break-word; }
+  .dmtable tr.skip td { color: var(--faint); }
+  .dmtable .chip { white-space: nowrap; }
+  .dmtable .rm { display: block; margin-top: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--sub); border-radius: 6px; padding: 3px 8px; font-size: 12px; white-space: nowrap; }
+  .dmtable .rm:hover { color: var(--bad); border-color: #f3c4c4; background: var(--bad-weak); }
+  .content.dm { grid-template-columns: minmax(0, 1fr) 340px; }
+  .dmtable td.txt { width: 100%; }
+  .dmtable td.who2 { min-width: 180px; }
+  .dmtable td.txt.editable { cursor: text; border-radius: 6px; }
+  .dmtable td.txt.editable:hover { background: #f3f5f8; }
+  .dmtable textarea { width: 100%; min-height: 96px; border: 1px solid var(--accent); border-radius: 8px; padding: 8px; font: inherit; line-height: 1.5; resize: vertical; }
+  .dmtable .edbtns { display: flex; gap: 6px; justify-content: flex-end; margin-top: 6px; }
+  .dmtable .edbtns button { border-radius: 8px; padding: 6px 12px; font-size: 12px; font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand">SNS 업로드</div>
+    <div class="root"><div class="path" id="rootPath">폴더를 골라 주세요</div><button class="linkbtn" id="pickRoot">변경</button></div>
+    <button class="dmnav" id="dmNav">X DM 보내기 <span class="chip">글만</span></button>
+    <div class="list" id="list"></div>
+    <div class="upd" id="upd"></div>
+    <div class="credit" id="credit" title="눌러서 새로 고침">
+      <div><div class="cl">X API 크레딧</div><div class="cv" id="creditVal">확인 중…</div></div>
+      <div class="cs" id="creditSub"></div>
+    </div>
+    <div class="foot">
+      <button class="ghost" id="xCheck">X 연결</button>
+      <button class="ghost" id="igLogin">인스타 로그인</button>
+    </div>
+  </aside>
+  <main class="main">
+    <div class="top">
+      <h1 id="title">게시물을 고르세요</h1>
+      <div class="seg" id="seg">
+        <button data-p="x" class="on">X</button>
+        <button data-p="instagram">인스타그램</button>
+      </div>
+    </div>
+    <div class="content" id="content">
+      <div class="empty" style="grid-column: 1 / -1"><b>왼쪽에서 게시물을 고르세요</b>사진과 글을 실제 게시물 모양으로 보여 드립니다.</div>
+    </div>
+  </main>
+</div>
+
+<div class="veil" id="veil"><div class="modal" id="modal"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const invoke = window.__TAURI__.core.invoke;
+const state = { mode: "post", dm: null, posts: [], sel: null, plat: "x", fit: "original", manual: true, reply: "", detail: null, slide: 0 };
+const ACCOUNTS = { x: "@madcat009", instagram: "madcat135" };
+
+async function api(cmd, args) {
+  try { return await invoke(cmd, args || {}); }
+  catch (e) { return { ok: false, error: String(e) }; }
+}
+const THUMB = navigator.userAgent.includes("Windows") ? "http://thumb.localhost/" : "thumb://localhost/";
+const img = (p, w) => `${THUMB}?p=${encodeURIComponent(p)}&w=${w}`;
+function openUrl(u) { api("open_url", { url: u }); }
+document.addEventListener("click", e => {
+  const a = e.target.closest("a[href^='https://']");
+  if (a) { e.preventDefault(); openUrl(a.href); }
+});
+const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const tagify = s => esc(s).replace(/(^|\s)([#@][^\s#@]+)/g, '$1<span class="tag">$2</span>');
+function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("on"); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("on"), 3500); }
+
+async function loadPosts() {
+  const d = await api("list_posts");
+  state.posts = d.posts;
+  $("#rootPath").textContent = d.root || "폴더를 골라 주세요";
+  $("#rootPath").title = d.root || "";
+  renderList();
+}
+function renderList() {
+  let last = null;
+  $("#list").innerHTML = state.posts.map((p, i) => {
+    const head = p.group && p.group !== last ? `<div class="grp">${esc(p.group)}</div>` : "";
+    last = p.group;
+    return head + `
+    <div class="item ${state.sel === p.path ? "sel" : ""}" data-i="${i}">
+      <div class="nm">${esc(p.name)}</div>
+      <div class="meta">사진 ${p.images}장
+        <span class="chip ${p.posted.x ? "done" : ""}">X ${p.posted.x ? "올림" : "대기"}</span>
+        <span class="chip ${p.posted.instagram ? "done" : ""}">인스타 ${p.posted.instagram ? "올림" : "대기"}</span>
+      </div>
+    </div>`; }).join("") || `<div class="empty" style="padding:40px 10px">게시물 폴더가 없습니다.<br>위의 "변경"으로 폴더를 골라 주세요.</div>`;
+  document.querySelectorAll(".item").forEach(el => el.onclick = () => { setMode("post"); state.sel = state.posts[el.dataset.i].path; state.slide = 0; renderList(); loadDetail(); });
+}
+
+async function loadDetail() {
+  if (!state.sel) return;
+  const my = state.req = (state.req || 0) + 1;
+  $("#content").innerHTML = `<div class="empty" style="grid-column:1/-1"><span class="spinner"></span>${state.plat === "x" ? "불러오는 중" : "인스타용 사진을 준비하는 중(비율 맞추기)"}…</div>`;
+  const d = await api("post_detail", { path: state.sel, platform: state.plat, fit: state.fit, reply: state.reply });
+  if (my !== state.req) return;  // 그 사이 다른 게시물·탭을 눌렀으면 버림
+  state.detail = d;
+  renderDetail();
+}
+
+function previewX(d) {
+  const groups = [];
+  d.images.forEach(im => (groups[im.group] = groups[im.group] || []).push(im));
+  const gridOf = g => `<div class="grid ${g.length <= 4 ? "g" + g.length : "gmany"}">${g.map(im => `<img src="${img(im.path, 700)}" title="${esc(im.name)}">`).join("")}</div>`;
+  let html = `<div class="card"><div class="post">
+    <div class="who"><div class="avatar" style="background:#0f1419">X</div><div><div class="h">MADCAT009</div><div class="s">${ACCOUNTS.x}</div></div></div>
+    <div class="caption">${tagify(d.text)}</div>${gridOf(groups[0] || [])}</div>`;
+  groups.slice(1).forEach((g, i) => {
+    html += `<div class="thread"><div class="line"></div><div><div class="lbl">답글 ${i + 1}</div>
+      ${state.reply ? `<div class="caption">${tagify(state.reply)}</div>` : ""}${gridOf(g)}</div></div>`;
+  });
+  return html + `</div>`;
+}
+function previewIG(d) {
+  const n = d.images.length, s = Math.min(state.slide, n - 1);
+  const cur = d.images[s];
+  const ratio = state.fit === "original" ? (d.first_ratio || "1/1") : state.fit.replace(":", "/");
+  return `<div class="card">
+    <div class="post" style="padding-bottom:10px"><div class="who"><div class="avatar" style="background:linear-gradient(45deg,#f58529,#dd2a7b,#8134af)">IG</div>
+      <div><div class="h">${ACCOUNTS.instagram}</div><div class="s">인스타그램</div></div></div></div>
+    <div class="ig-frame" style="--ratio:${ratio}">
+      <img src="${img(cur.path, 900)}" title="${esc(cur.name)}" style="object-fit:cover">
+      ${n > 1 ? `<span class="count">${s + 1}/${n}</span>` : ""}
+      ${s > 0 ? `<button class="nav l" data-d="-1">‹</button>` : ""}
+      ${s < n - 1 ? `<button class="nav r" data-d="1">›</button>` : ""}
+    </div>
+    ${n > 1 ? `<div class="dots">${d.images.map((_, i) => `<i class="${i === s ? "on" : ""}"></i>`).join("")}</div>` : ""}
+    <div class="post" style="padding-top:8px"><div class="caption"><b>${ACCOUNTS.instagram}</b> ${tagify(d.text)}</div></div>
+    ${n > 1 ? `<div class="strip">${d.images.map((im, i) => `<img src="${img(im.path, 160)}" data-s="${i}" class="${i === s ? "on" : ""}">`).join("")}</div>` : ""}
+  </div>`;
+}
+
+function renderDetail() {
+  const d = state.detail;
+  const post = state.posts.find(p => p.path === state.sel);
+  $("#title").textContent = post ? post.name : "";
+  if (!d.ok) {
+    $("#content").innerHTML = `<div class="empty" style="grid-column:1/-1"><b>이 게시물에는 ${state.plat === "x" ? "X" : "인스타"}용 글이 없습니다</b>${esc(d.error || "")}</div>`;
+    return;
+  }
+  const c = d.count, pct = Math.min(100, c.n / c.max * 100), over = c.n > c.max;
+  const msgs = [
+    ...d.problems.map(t => `<div class="msg bad">✕ ${esc(t)}</div>`),
+    ...d.notes.map(t => `<div class="msg info">ⓘ ${esc(t)}</div>`),
+    ...d.posted.map(r => `<div class="msg warn">이미 올린 게시물입니다 (${esc((r.time || "").replace("T", " "))})${r.url ? ` · <a href="${r.url}" target="_blank">보기</a>` : ""} · <a href="#" class="unmark">지우고 다시 올리기</a></div>`),
+  ].join("");
+  const isX = state.plat === "x";
+  const opts = isX ? `
+      <div class="opt" style="display:block"><div class="t">답글 글</div><div class="d">사진이 5장 이상일 때 이어지는 답글에 붙일 글(비워도 됨)</div>
+        <input type="text" id="reply" value="${esc(state.reply)}" placeholder="예: 이어서 📷"></div>` : `
+      <div class="opt"><div><div class="t">비율</div><div class="d">원본은 자르지 않고 올립니다(여러 장이면 첫 사진 비율 기준)</div></div>
+        <div class="mini" id="fit">${[["original", "원본"], ["1:1", "1:1"], ["4:5", "4:5"], ["16:9", "16:9"], ["9:16", "9:16"]].map(([f, t]) => `<button data-f="${f}" class="${state.fit === f ? "on" : ""}">${t}</button>`).join("")}</div></div>
+      <div class="opt"><div><div class="t">공유는 내가 직접 누름</div><div class="d">켜 두면 공유 직전까지만 채우고 멈춥니다</div></div>
+        <label class="switch"><input type="checkbox" id="manual" ${state.manual ? "checked" : ""}><span></span></label></div>`;
+  $("#content").innerHTML = `
+    <div>${isX ? previewX(d) : previewIG(d)}</div>
+    <div class="panel">
+      <div class="box"><h3>글자 수</h3>
+        <div class="num">${c.n.toLocaleString()} <small>/ ${c.max.toLocaleString()}</small></div>
+        <div class="meter ${over ? "over" : ""}"><i style="width:${pct}%"></i></div>
+        <div class="hint">${c.note ? esc(c.note) + " · " : ""}글 파일: ${esc(d.text_source)}</div>
+        ${msgs}
+        ${!d.problems.length && !d.posted.length ? `<div class="msg ok">✓ 올릴 준비가 됐습니다</div>` : ""}
+      </div>
+      <div class="box"><h3>설정</h3>${opts}</div>
+      <div class="actions">
+        <button class="primary ${isX ? "" : "ig"}" id="publish" ${d.problems.length ? "disabled" : ""}>${isX ? "X에 올리기" : (state.manual ? "인스타 공유 직전까지 채우기" : "인스타에 올리기")}</button>
+        <div class="row"><button class="ghost" id="editText">글 고치기(메모장)</button><button class="ghost" id="openFolder">폴더 열기</button><button class="ghost" id="reload">새로 보기</button></div>
+      </div>
+    </div>`;
+  bindDetail();
+}
+
+function bindDetail() {
+  document.querySelectorAll(".nav").forEach(b => b.onclick = () => { state.slide += +b.dataset.d; renderDetail(); });
+  document.querySelectorAll(".strip img").forEach(b => b.onclick = () => { state.slide = +b.dataset.s; renderDetail(); });
+  document.querySelectorAll("#fit button").forEach(b => b.onclick = () => { state.fit = b.dataset.f; loadDetail(); });
+  const m = $("#manual"); if (m) m.onchange = () => { state.manual = m.checked; renderDetail(); };
+  const r = $("#reply"); if (r) { let t; r.oninput = () => { state.reply = r.value; clearTimeout(t); t = setTimeout(loadDetail, 400); }; }
+  $("#editText").onclick = () => { api("open_text", { path: state.sel, platform: state.plat }); toast("메모장에서 고치고 저장한 뒤 '새로 보기'를 누르세요"); };
+  $("#openFolder").onclick = () => api("open_folder", { path: state.sel });
+  $("#reload").onclick = () => { loadPosts(); loadDetail(); };
+  $("#publish").onclick = confirmPublish;
+  document.querySelectorAll(".unmark").forEach(a => a.onclick = e => { e.preventDefault(); askUnmark(); });
+}
+
+function modal(html) { $("#modal").innerHTML = html; $("#veil").classList.add("on"); }
+function closeModal() { $("#veil").classList.remove("on"); }
+
+function confirmPublish(force = false) {
+  const d = state.detail, isX = d.platform === "x";
+  if (d.platform !== state.plat || d.path !== state.sel) return loadDetail();
+  const rows = [
+    ["게시물", d.name], ["계정", isX ? ACCOUNTS.x : ACCOUNTS.instagram], ["사진", `${d.images.length}장`],
+    ...(isX ? [["방식", d.images.length > 4 ? "공식 API · 답글로 나눔" : "공식 API"], ["비용", "글 1개당 약 $0.015"]]
+            : [["방식", "웨일 전용 창"], ["공유 버튼", state.manual ? "직접 누름(채우기만)" : "자동으로 누름"]]),
+  ];
+  modal(`<h2>${isX ? "X에 올릴까요?" : (state.manual ? "인스타 화면을 채울까요?" : "인스타에 올릴까요?")}</h2>
+    <div class="hint">${isX || !state.manual ? "누르는 즉시 실제로 게시됩니다." : "사진과 글만 채우고 공유는 누르지 않습니다."}</div>
+    <div class="sum">${rows.map(([a, b]) => `<div><span>${a}</span><span>${esc(b)}</span></div>`).join("")}</div>
+    <div class="btns"><button class="cancel" id="mNo">취소</button><button class="go" id="mGo">${isX || !state.manual ? "올리기" : "채우기"}</button></div>`);
+  $("#mNo").onclick = closeModal;
+  $("#mGo").onclick = () => startPublish(force);
+}
+
+function askUnmark() {
+  const d = state.detail, isX = d.platform === "x";
+  const hasIds = isX && d.posted.some(r => r.ids && r.ids.length);
+  modal(`<h2>올림 기록을 지울까요?</h2>
+    <div class="hint">${isX ? "기록을 지우면 다시 올릴 수 있습니다." : "인스타 글은 인스타에서 직접 지워 주세요. 여기서는 기록만 지웁니다."}</div>
+    <div class="btns" style="flex-wrap:wrap">
+      <button class="cancel" id="mNo">취소</button>
+      ${hasIds ? `<button class="cancel" id="mOnly">기록만 지우기 (이미 지움)</button><button class="go" id="mDel">X에서 삭제하고 기록 지우기</button>`
+               : `<button class="go" id="mOnly">기록 지우기</button>`}
+    </div>`);
+  const run = async delete_x => {
+    const r = await api("unmark", { path: d.path, platform: d.platform, deleteX: delete_x });
+    if (r.ok) watchJob("기록 지우는 중"); else toast(r.error);
+  };
+  $("#mNo").onclick = closeModal;
+  $("#mOnly").onclick = () => run(false);
+  if (hasIds) $("#mDel").onclick = () => run(true);
+}
+
+async function startPublish(force) {
+  const r = await api("publish", { body: { path: state.detail.path, platform: state.detail.platform, code: state.detail.code, fit: state.fit,
+                                        reply: state.reply, manual: state.manual, force } });
+  if (!r.ok) {
+    if (r.already) return askUnmark();
+    modal(`<h2>올리지 않았습니다</h2><div class="msg bad">${esc(r.error)}</div><div class="btns" style="margin-top:16px"><button class="cancel" id="mNo">닫기</button></div>`);
+    $("#mNo").onclick = () => { closeModal(); loadDetail(); };
+    return;
+  }
+  watchJob("올리는 중");
+}
+
+function watchJob(title) {
+  modal(`<h2><span class="spinner"></span>${title}</h2><div class="hint">창을 닫지 마세요.</div><div class="log" id="jlog"></div><div class="btns" id="jbtns" style="margin-top:16px"></div>`);
+  const job = state.detail ? { path: state.detail.path, platform: state.detail.platform } : null;
+  let stopShown = false;
+  const tick = async () => {
+    const j = await api("job");
+    const el = $("#jlog"); if (el) { el.textContent = j.log.join("\n") || "준비 중…"; el.scrollTop = el.scrollHeight; }
+    if (j.running) {
+      if (j.stoppable && !stopShown && j.log.some(l => l.includes("공유는 누르지 않았습니다"))) {
+        stopShown = true;
+        $("#modal .hint").textContent = "웨일 창에서 '공유하기'를 누르면 자동으로 끝납니다. 이미 올렸다면 '끝내기'를 누르세요.";
+        $("#jbtns").innerHTML = `<button class="go" id="mStop">끝내기 (웨일 창 닫기)</button>`;
+        $("#mStop").onclick = async () => { $("#mStop").disabled = true; $("#mStop").textContent = "닫는 중…"; await api("job_stop"); };
+      }
+      return setTimeout(tick, 1000);
+    }
+    const res = j.result || {};
+    $("#modal h2").innerHTML = res.ok ? "✓ 완료" : "오류";
+    $("#modal .hint").textContent = "";
+    const mark = res.ask_mark && job;
+    $("#jbtns").innerHTML = `${res.url ? `<a class="go" style="text-decoration:none;padding:10px 18px;border-radius:10px" href="${res.url}" target="_blank">게시물 보기</a>` : ""}`
+      + (mark ? `<button class="go" id="mMark">직접 올렸어요 ('올림' 표시)</button>` : "") + `<button class="cancel" id="mNo">닫기</button>`;
+    if (el) el.insertAdjacentHTML("beforebegin", `<div class="msg ${res.ok ? "ok" : "bad"}">${esc(res.message || "")}</div>`);
+    const done = () => { closeModal(); if (state.mode === "dm") return loadDM(); loadPosts(); loadDetail(); };
+    $("#mNo").onclick = done;
+    if (mark) $("#mMark").onclick = async () => { await api("mark_posted", job); done(); };
+    loadCredits();
+  };
+  tick();
+}
+
+// ---------------- DM ----------------
+function setMode(m) {
+  state.mode = m;
+  $("#content").classList.toggle("dm", m === "dm");
+  $("#dmNav").classList.toggle("sel", m === "dm");
+  $("#seg").style.display = m === "dm" ? "none" : "";
+  if (m === "dm") { state.sel = null; renderList(); }
+}
+async function loadDM() {
+  $("#title").textContent = "X DM 보내기";
+  $("#content").innerHTML = `<div class="empty" style="grid-column:1/-1"><span class="spinner"></span>목록과 X 아이디를 확인하는 중…</div>`;
+  state.dm = await api("dm_detail");
+  renderDM();
+}
+function renderDM() {
+  const d = state.dm;
+  const pick = `<button class="ghost" id="dmPick" style="flex:none">목록 파일 고르기</button>`;
+  if (!d.path) {
+    $("#content").innerHTML = `<div class="empty" style="grid-column:1/-1"><b>DM 목록 CSV를 골라 주세요</b>열 이름: 이름, 아이디, 문구. 문구 칸의 글을 그대로 보냅니다.<br><br>${pick}</div>`;
+    $("#dmPick").onclick = pickDM; return;
+  }
+  if (!d.ok) {
+    $("#content").innerHTML = `<div class="empty" style="grid-column:1/-1"><b>목록을 읽지 못했습니다</b>${esc(d.error || "")}<br><br>${pick}</div>`;
+    $("#dmPick").onclick = pickDM; return;
+  }
+  const label = { send: "보낼 예정", skip: "건너뜀", bad: "문제" };
+  const cls = { send: "", skip: "done", bad: "" };
+  const rows = d.rows.map((r, i) => `<tr class="${r.status}"><td>${i + 1}</td>
+      <td class="who2"><b>${esc(r.name)}</b><span>@${esc(r.username)}${r.display ? " · " + esc(r.display) : ""}</span></td>
+      <td class="txt ${r.status === "skip" ? "" : "editable"}" data-r="${i}" title="${r.status === "skip" ? "" : "눌러서 문구 고치기"}">${esc(r.text)}</td>
+      <td><span class="chip ${cls[r.status]}" style="${r.status === "bad" ? "background:var(--bad-weak);color:var(--bad)" : ""}">${r.note ? esc(r.note) : label[r.status]}</span>
+      <button class="rm" data-r="${i}">목록에서 빼기</button></td></tr>`).join("");
+  const msgs = d.problems.map(t => `<div class="msg bad">✕ ${esc(t)}</div>`).join("")
+    + (!d.problems.length && d.count ? `<div class="msg ok">✓ ${d.count}명에게 보낼 준비가 됐습니다</div>` : "")
+    + (!d.count ? `<div class="msg info">보낼 사람이 없습니다(모두 이미 보냄).</div>` : "");
+  $("#content").innerHTML = `
+    <div class="card" style="overflow:auto"><table class="dmtable"><tr><th></th><th>받는 분</th><th>문구</th><th>상태</th></tr>${rows}</table></div>
+    <div class="panel">
+      <div class="box"><h3>보낼 사람</h3>
+        <div class="num">${d.count}<small> 명</small></div>
+        <div class="hint">예상 비용 약 $${d.cost.toFixed(2)} · DM 1통 $0.015 · 보낸 기록이 있는 사람은 건너뜁니다 · 문구를 누르면 바로 고칠 수 있습니다</div>
+        ${msgs}
+      </div>
+      <div class="box"><h3>목록 파일</h3><div class="hint" style="word-break:break-all">${esc(d.path)}</div></div>
+      <div class="actions">
+        <button class="primary" id="dmSend" ${d.problems.length || !d.count ? "disabled" : ""}>${d.count}명에게 DM 보내기</button>
+        <div class="row"><button class="ghost" id="dmEdit">목록 고치기(메모장)</button>${pick}<button class="ghost" id="dmReload">새로 보기</button></div>
+      </div>
+    </div>`;
+  $("#dmPick").onclick = pickDM;
+  document.querySelectorAll("td.txt.editable").forEach(td => td.onclick = () => editDM(td));
+  document.querySelectorAll(".dmtable .rm").forEach(b => b.onclick = () => removeDM(state.dm.rows[+b.dataset.r]));
+  $("#dmEdit").onclick = () => { api("dm_open"); toast("메모장에서 고치고 저장한 뒤 '새로 보기'를 누르세요"); };
+  $("#dmReload").onclick = loadDM;
+  $("#dmSend").onclick = confirmDM;
+}
+function editDM(td) {
+  if (td.querySelector("textarea")) return;
+  const r = state.dm.rows[+td.dataset.r];
+  td.classList.remove("editable"); td.onclick = null;
+  td.innerHTML = `<textarea>${esc(r.text)}</textarea><div class="edbtns"><button class="cancel">취소</button><button class="go">저장</button></div>`;
+  const ta = td.querySelector("textarea"); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+  td.querySelector(".cancel").onclick = e => { e.stopPropagation(); renderDM(); };
+  td.querySelector(".go").onclick = async e => {
+    e.stopPropagation();
+    const d = await api("dm_edit", { idx: r.idx, text: ta.value });
+    if (d.ok === false && d.error) return toast(d.error);
+    state.dm = d; renderDM(); toast(`${r.name}님 문구를 저장했습니다`);
+  };
+}
+function removeDM(r) {
+  modal(`<h2>${esc(r.name)}님을 목록에서 뺄까요?</h2>
+    <div class="hint">이번에 보내지 않습니다. 뺀 줄은 목록 옆 '_뺀사람.csv' 파일에 남아서 나중에 되살릴 수 있습니다.</div>
+    <div class="btns" style="margin-top:16px"><button class="cancel" id="mNo">취소</button><button class="go" id="mGo">빼기</button></div>`);
+  $("#mNo").onclick = closeModal;
+  $("#mGo").onclick = async () => {
+    const d = await api("dm_remove", { idx: r.idx });
+    closeModal();
+    if (d.ok === false && d.error) return toast(d.error);
+    state.dm = d; renderDM(); toast(`${r.name}님을 목록에서 뺐습니다`);
+  };
+}
+async function pickDM() { toast("파일 고르는 창이 떴습니다"); state.dm = await api("dm_pick"); renderDM(); }
+function confirmDM() {
+  const d = state.dm;
+  modal(`<h2>${d.count}명에게 DM을 보낼까요?</h2>
+    <div class="hint">누르는 즉시 실제로 보냅니다. 한 명씩 3초 간격으로 보냅니다.</div>
+    <div class="sum"><div><span>보내는 계정</span><span>${ACCOUNTS.x}</span></div><div><span>받는 분</span><span>${d.count}명</span></div>
+      <div><span>비용</span><span>약 $${d.cost.toFixed(2)}</span></div></div>
+    <div class="btns"><button class="cancel" id="mNo">취소</button><button class="go" id="mGo">보내기</button></div>`);
+  $("#mNo").onclick = closeModal;
+  $("#mGo").onclick = async () => {
+    const r = await api("dm_send", { code: d.code });
+    if (r.ok) return watchJob("DM 보내는 중");
+    modal(`<h2>보내지 않았습니다</h2><div class="msg bad">${esc(r.error)}</div><div class="btns" style="margin-top:16px"><button class="cancel" id="mNo">닫기</button></div>`);
+    $("#mNo").onclick = () => { closeModal(); loadDM(); };
+  };
+}
+$("#dmNav").onclick = () => { setMode("dm"); loadDM(); };
+
+$("#seg").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  state.plat = b.dataset.p; state.slide = 0;
+  document.querySelectorAll("#seg button").forEach(x => x.classList.toggle("on", x === b));
+  loadDetail();
+};
+$("#pickRoot").onclick = async () => { toast("폴더 고르는 창이 떴습니다"); const d = await api("pick_root"); state.sel = null; await loadPosts(); };
+$("#xCheck").onclick = () => xPanel();
+async function xPanel(showKeys = false) {
+  const s = await api("x_status");
+  const keys = showKeys || !s.client;
+  const dmOk = (s.scope || "").includes("dm.write");
+  modal(`<h2>X 연결</h2>
+    <div class="sum">
+      <div><span>앱 키(Client ID)</span><span>${s.client ? "저장됨" : "없음"}</span></div>
+      <div><span>로그인</span><span>${s.logged_in ? "됨" : "안 됨"}</span></div>
+      <div><span>DM 권한</span><span>${s.logged_in ? (dmOk ? "있음" : "없음(다시 로그인 필요)") : "-"}</span></div>
+    </div>
+    ${keys ? `<div class="hint">X 개발자 콘솔 › Keys and tokens › OAuth 2.0 키를 붙여 넣으세요. 이 PC의 자격 증명 관리자에만 저장됩니다.</div>
+      <input type="password" id="xId" placeholder="Client ID" autocomplete="off">
+      <input type="password" id="xSec" placeholder="Client Secret (없으면 비워 두기)" autocomplete="off">
+      <div class="btns" style="margin:10px 0 16px"><button class="go" id="xSave">키 저장</button></div>` : ""}
+    <div class="btns" style="flex-wrap:wrap">
+      <button class="cancel" id="mNo">닫기</button>
+      ${!keys ? `<button class="cancel" id="xKeys">키 바꾸기</button>` : ""}
+      ${s.logged_in ? `<button class="cancel" id="xChk">연결 확인</button>` : ""}
+      <button class="go" id="xLogin" ${s.client ? "" : "disabled"}>${s.logged_in ? "다시 로그인" : "브라우저에서 로그인"}</button>
+    </div>`);
+  $("#mNo").onclick = closeModal;
+  if ($("#xKeys")) $("#xKeys").onclick = () => xPanel(true);
+  if ($("#xSave")) $("#xSave").onclick = async () => {
+    const r = await api("x_save_client", { clientId: $("#xId").value, clientSecret: $("#xSec").value });
+    if (!r.ok) return toast(r.error);
+    toast("키를 저장했습니다"); xPanel();
+  };
+  if ($("#xChk")) $("#xChk").onclick = async () => { const r = await api("x_check"); if (r.ok) watchJob("X 연결 확인 중"); else toast(r.error); };
+  $("#xLogin").onclick = async () => {
+    const r = await api("x_login");
+    if (r.ok) watchJob("X 로그인 중 (브라우저에서 승인해 주세요)"); else toast(r.error);
+  };
+}
+$("#igLogin").onclick = async () => { const r = await api("ig_login"); if (r.ok) watchJob("인스타 로그인 창 확인 중"); else toast(r.error); };
+async function loadCredits() {
+  $("#creditVal").textContent = "확인 중…";
+  const c = await api("credits");
+  if (!c.ok) { $("#creditVal").textContent = "확인 불가"; $("#creditSub").textContent = "X 연결 확인 필요"; $("#credit").title = c.error || ""; return; }
+  const usd = n => "$" + Number(n || 0).toFixed(2);
+  $("#creditVal").textContent = usd(c.total_balance);
+  const posts = Math.floor((c.total_balance || 0) / 0.015);
+  $("#creditSub").innerHTML = `충전 ${usd(c.prepaid_balance)} · 무료 ${usd(c.free_balance)}<br>글 약 ${posts.toLocaleString()}개분`;
+  $("#credit").classList.toggle("low", (c.total_balance || 0) < 1);
+}
+$("#credit").onclick = loadCredits;
+async function checkUpdate() {
+  const u = await api("update_check");
+  if (u.current) $(".brand").innerHTML = `SNS 업로드<small>v${esc(u.current)}</small>`;
+  if (!u.ok || !u.available) return;
+  $("#upd").innerHTML = `<span>새 버전 v${esc(u.version)}</span><button id="updGo">업데이트</button>`;
+  $("#upd").classList.add("on");
+  $("#updGo").onclick = () => {
+    modal(`<h2>v${esc(u.version)}로 업데이트할까요?</h2>
+      <div class="hint">받아서 설치한 뒤 앱이 다시 열립니다. 게시 기록과 로그인은 그대로 남습니다.</div>
+      ${u.notes ? `<div class="msg info" style="white-space:pre-wrap">${esc(u.notes)}</div>` : ""}
+      <div class="btns" style="margin-top:16px"><button class="cancel" id="mNo">나중에</button><button class="go" id="mGo">업데이트</button></div>`);
+    $("#mNo").onclick = closeModal;
+    $("#mGo").onclick = async () => {
+      modal(`<h2><span class="spinner"></span>업데이트 받는 중</h2><div class="hint">끝나면 앱이 저절로 다시 열립니다.</div>`);
+      const r = await api("update_install");
+      if (r && r.ok === false) { modal(`<h2>업데이트하지 못했습니다</h2><div class="msg bad">${esc(r.error || "")}</div><div class="btns" style="margin-top:16px"><button class="cancel" id="mNo">닫기</button></div>`); $("#mNo").onclick = closeModal; }
+    };
+  };
+}
+loadPosts();
+loadCredits();
+checkUpdate();
+</script>
+</body>
+</html>

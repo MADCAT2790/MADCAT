@@ -1,0 +1,50 @@
+# SNS 업로드 앱(snspost-app): snspost-v* 태그를 올리면 윈도우·맥 설치본을 만들어 GitHub 릴리스에 올린다.
+# 앱은 릴리스의 latest.json 을 보고 새 버전을 알아서 받는다.
+# 필요한 저장소 비밀값: TAURI_SIGNING_PRIVATE_KEY (업데이트 서명 키, 비밀번호 없음)
+name: snspost-app release
+
+on:
+  push:
+    tags: ["snspost-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            args: "--bundles nsis"
+          - os: macos-latest
+            args: "--bundles app,dmg"
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: snspost-app/src-tauri -> target
+      - name: npm install
+        working-directory: snspost-app
+        run: npm install
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        with:
+          projectPath: snspost-app
+          tagName: snspost-v__VERSION__
+          releaseName: "SNS 업로드 v__VERSION__"
+          releaseBody: "SNS 업로드 앱 새 버전입니다. 앱 안의 '업데이트' 버튼으로 받으면 됩니다."
+          releaseDraft: false
+          prerelease: false
+          includeUpdaterJson: true
+          args: ${{ matrix.args }}
