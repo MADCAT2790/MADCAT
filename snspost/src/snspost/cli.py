@@ -19,6 +19,9 @@
   snspost ig <폴더> --confirm 코드  게시. 토큰이 있으면 API, 없으면 브라우저(--via 로 지정)
 
   snspost preview <폴더>           X·인스타 미리보기를 한 번에
+
+  snspost dm <목록.csv>            X DM(글만) 미리보기 + 확인 코드 (열: 이름, 아이디, 문구)
+  snspost dm <목록.csv> --confirm 코드   목록대로 한 명씩 발송(이미 보낸 사람은 건너뜀)
 """
 
 from __future__ import annotations
@@ -28,7 +31,7 @@ import getpass
 from pathlib import Path
 import sys
 
-from . import instagram, instagram_api, secrets, x_api, x_browser
+from . import dm, instagram, instagram_api, secrets, x_api, x_browser
 from .post_folder import PostFolder
 
 PLATFORM_NAMES = {"x": "X(트위터)", "instagram": "인스타그램"}
@@ -281,6 +284,20 @@ def cmd_preview(args) -> int:
     return 0
 
 
+def cmd_dm(args) -> int:
+    rows, code, problems = dm.preview(args.list, args.force)
+    if problems or not rows or not args.confirm:
+        return 1 if args.confirm else 0
+    if args.confirm.strip().upper() != code:
+        print("확인 코드가 다릅니다. 목록이 바뀌었을 수 있습니다. 다시 미리보기 해 주세요.")
+        return 1
+    print(f"{len(rows)}명에게 보냅니다.")
+    ok, failed = dm.send_all(rows, args.gap, args.force)
+    print(f"완료: {ok}명 보냄" + (f", 못 보냄 {len(failed)}명: {', '.join(failed)}" if failed else ""))
+    print(f"기록: {dm.RECORD_FILE}")
+    return 0 if not failed else 1
+
+
 def cmd_app(args) -> int:
     from . import webapp
 
@@ -358,6 +375,13 @@ def main(argv: list[str] | None = None) -> int:
     pp = sub.add_parser("preview", help="X·인스타 미리보기를 한 번에")
     pp.add_argument("folder")
     pp.set_defaults(func=cmd_preview)
+
+    pd = sub.add_parser("dm", help="X DM(글만) 여러 명에게")
+    pd.add_argument("list", help="목록 CSV (열: 이름, 아이디, 문구)")
+    pd.add_argument("--confirm", help="미리보기에서 받은 확인 코드")
+    pd.add_argument("--force", action="store_true", help="이미 보낸 사람에게도 다시 보냄")
+    pd.add_argument("--gap", type=float, default=3.0, help="한 통 보내고 쉬는 초(기본 3)")
+    pd.set_defaults(func=cmd_dm)
 
     sub.add_parser("app", help="화면 앱 열기").set_defaults(func=cmd_app)
     sub.add_parser("shortcut", help="바탕화면에 앱 바로가기 만들기").set_defaults(func=cmd_shortcut)

@@ -73,3 +73,15 @@ snspost app        # 또는 바로가기 더블클릭
 4. 인스타는 기본으로 "공유는 내가 직접 누름"이 켜져 있습니다.
 
 X 연결(`snspost x setup`, `snspost x login`)과 인스타 로그인은 처음 한 번 해 둬야 합니다. 인스타 로그인은 앱의 "인스타 로그인 창" 버튼으로도 됩니다.
+
+
+## X DM 여러 명에게 보내기 (글만)
+`snspost x login` 을 한 번 다시 해서 DM 권한(dm.read, dm.write)을 승인받아야 합니다. X 앱 설정에서 DM 권한(Read and write and Direct message)이 켜져 있어야 합니다.
+목록 CSV(UTF-8 또는 엑셀 CSV)에 `이름`, `아이디`, `문구` 열을 둡니다. 문구 칸의 글을 그대로 보냅니다.
+```powershell
+snspost dm "C:\...\목록.csv"                   # 아이디를 X에서 확인해 보여 주고 확인 코드 출력
+snspost dm "C:\...\목록.csv" --confirm 1A2B3C  # 한 명씩 3초 간격으로 발송
+```
+- 비용: DM 1통 $0.015, 미리보기의 아이디 확인은 조회 비용이 조금 듭니다(docs.x.com 요금표).
+- 이미 보낸 사람은 건너뜁니다(`~/.snspost/DM기록.json`, 다시 보내려면 `--force`).
+- 받는 쪽이 모르는 사람 DM을 막아 두면 실패로 남습니다. 3번 연속 실패하면 멈춥니다.

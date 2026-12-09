@@ -17,7 +17,7 @@ KEY_LABELS = {
     "client_id": "Client ID (OAuth 2.0)",
     "client_secret": "Client Secret (OAuth 2.0, 없으면 그냥 Enter)",
 }
-ALL_STORED = KEYS + ["access_token2", "refresh_token", "expires_at"]
+ALL_STORED = KEYS + ["access_token2", "refresh_token", "expires_at", "scope"]
 
 
 # ---- 글자 수(트위터 규칙 근사: 라틴·기호 1, 한글·일본어·이모지 2, 링크 23) ----
@@ -77,7 +77,7 @@ def prepare_image(path: Path) -> tuple[bytes, str, str]:
 AUTHORIZE_URL = "https://x.com/i/oauth2/authorize"
 TOKEN_URL = f"{API}/oauth2/token"
 REDIRECT_URI = "http://127.0.0.1:8765/callback"
-SCOPES = "tweet.read tweet.write users.read media.write offline.access"
+SCOPES = "tweet.read tweet.write users.read media.write dm.read dm.write offline.access"
 
 
 def _basic_auth():
@@ -158,6 +158,7 @@ def login(redirect_uri: str = REDIRECT_URI, log=print) -> None:
     body = _token_request({"code": result["code"], "grant_type": "authorization_code",
                            "redirect_uri": redirect_uri, "code_verifier": verifier})
     _save_tokens(body)
+    secrets.set("x", "scope", body.get("scope") or "")
     log(f"로그인 완료. 받은 권한: {body.get('scope')}")
 
 
@@ -265,3 +266,31 @@ def test_post(log=print) -> str:
 def credits() -> dict:
     """남은 X API 크레딧(USD). GET /2/usage/credits"""
     return _check(_session().get(f"{API}/usage/credits"), "크레딧 확인").get("data", {})
+
+
+# ---- DM(쪽지): POST /2/dm_conversations/with/:participant_id/messages ----
+DM_MAX_CHARS = 10000
+
+
+def granted_scopes() -> set[str] | None:
+    """마지막 로그인 때 받은 권한. 예전 버전으로 로그인해서 기록이 없으면 None."""
+    s = secrets.get("x", "scope")
+    return set(s.split()) if s else None
+
+
+def lookup_users(usernames: list[str]) -> dict[str, dict]:
+    """아이디(@ 없이) → {id, name, username}. 없는 아이디는 빠진다. 100개씩."""
+    s = _session()
+    out: dict[str, dict] = {}
+    for i in range(0, len(usernames), 100):
+        chunk = usernames[i:i + 100]
+        body = _check(s.get(f"{API}/users/by", params={"usernames": ",".join(chunk)}), "아이디 확인")
+        for u in body.get("data", []):
+            out[u["username"].lower()] = u
+    return out
+
+
+def send_dm(user_id: str, text: str) -> dict:
+    """글만 보낸다. 돌려주는 값: {dm_conversation_id, dm_event_id}"""
+    resp = _session().post(f"{API}/dm_conversations/with/{user_id}/messages", json={"text": text})
+    return _check(resp, "DM 보내기").get("data", {})
