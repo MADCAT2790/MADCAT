@@ -35,20 +35,33 @@ def _any_text(*words: str) -> re.Pattern:
 
 
 def launch(p, browser: str = "auto", headless: bool = False):
-    """snspost 전용 프로필로 브라우저를 연다. auto: 웨일 → 엣지 순서."""
-    PROFILE_DIR.mkdir(parents=True, exist_ok=True)
-    kwargs = dict(user_data_dir=str(PROFILE_DIR), headless=headless, viewport={"width": 1280, "height": 900}, locale="ko-KR")
+    """snspost 전용 프로필로 브라우저를 연다. auto: 엣지 → 웨일 순서.
+    (웨일은 Playwright 제어 연결을 받지 않고 바로 꺼지는 경우가 있어 엣지를 먼저 쓴다)
+    브라우저마다 프로필 폴더를 따로 둔다."""
+    def _kwargs(name):
+        d = PROFILE_DIR.with_name(f"{PROFILE_DIR.name}-{name}")
+        d.mkdir(parents=True, exist_ok=True)
+        return dict(user_data_dir=str(d), headless=headless, viewport={"width": 1280, "height": 900}, locale="ko-KR")
+
+    errors = []
+    if browser in ("auto", "edge"):
+        try:
+            return p.chromium.launch_persistent_context(channel="msedge", **_kwargs("edge"))
+        except Exception as e:
+            errors.append(f"엣지: {str(e).splitlines()[0]}")
     if browser in ("auto", "whale"):
         for exe in WHALE_CANDIDATES:
             if Path(exe).is_file():
-                return p.chromium.launch_persistent_context(executable_path=exe, **kwargs)
-        if browser == "whale":
-            raise RuntimeError("웨일 실행 파일을 찾지 못했습니다. --browser edge 로 해 보세요.")
-    if browser in ("auto", "edge"):
-        return p.chromium.launch_persistent_context(channel="msedge", **kwargs)
-    if Path(browser).is_file():
-        return p.chromium.launch_persistent_context(executable_path=browser, **kwargs)
-    raise RuntimeError(f"알 수 없는 브라우저: {browser}")
+                try:
+                    return p.chromium.launch_persistent_context(executable_path=exe, **_kwargs("whale"))
+                except Exception as e:
+                    errors.append(f"웨일: {str(e).splitlines()[0]}")
+                break
+    if browser not in ("auto", "edge", "whale"):
+        if Path(browser).is_file():
+            return p.chromium.launch_persistent_context(executable_path=browser, **_kwargs("custom"))
+        raise RuntimeError(f"알 수 없는 브라우저: {browser}")
+    raise RuntimeError("브라우저를 열지 못했습니다. " + " / ".join(errors))
 
 
 def _page(ctx):
