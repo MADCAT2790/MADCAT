@@ -111,13 +111,23 @@ def list_posts() -> dict:
     return {"root": str(root), "posts": posts}
 
 
-def post_detail(path: str, plat: str, fit: str = "pad", reply: str = "") -> dict:
+def _ig_original_ratio(p: Path) -> str:
+    """인스타 '원본' 비율: 세로는 4:5, 가로는 1.91:1 까지만 허용된다."""
+    from PIL import Image, ImageOps
+    with Image.open(p) as im:
+        w, h = ImageOps.exif_transpose(im).size
+    r = min(max(w / h, 0.8), 1.91)
+    return f"{r:.4f}/1"
+
+
+def post_detail(path: str, plat: str, fit: str = "original", reply: str = "") -> dict:
     try:
         folder = PostFolder.load(path, plat)
     except Exception as e:
         return {"ok": False, "error": str(e)}
     problems, notes = [], []
     images = []
+    first_ratio = None
     if plat == "x":
         groups = x_api.split_images(folder.images)
         for gi, g in enumerate(groups):
@@ -137,10 +147,14 @@ def post_detail(path: str, plat: str, fit: str = "pad", reply: str = "") -> dict
             notes.append(f"5MB 넘는 사진 {len(big)}장은 올릴 때만 줄입니다(원본 유지)")
         extra = f"reply:{reply}"
     else:
-        _, prepared, prep_notes = instagram_api.prepare_images(folder.images, fit, "white")
-        for p, src in zip(prepared, folder.images):
-            images.append({"path": str(p), "name": src.name, "group": 0})
-        notes.append(prep_notes[0])
+        if fit not in instagram.RATIOS:
+            fit = "original"
+        prepared = folder.images
+        for p in prepared:
+            images.append({"path": str(p), "name": p.name, "group": 0})
+        first_ratio = _ig_original_ratio(prepared[0])
+        notes.append("사진은 원본 그대로 올리고, 비율은 인스타 화면에서 고릅니다. 여러 장이면 첫 사진 비율로 모두 맞춰집니다."
+                     if fit == "original" else f"인스타 화면에서 {fit} 비율로 맞춥니다(넘치는 부분은 잘림).")
         n = len(folder.text)
         count = {"n": n, "max": instagram.MAX_CAPTION, "note": ""}
         if n > instagram.MAX_CAPTION:
@@ -150,14 +164,14 @@ def post_detail(path: str, plat: str, fit: str = "pad", reply: str = "") -> dict
         tags = folder.text.count("#")
         if tags > instagram.MAX_HASHTAGS:
             problems.append(f"해시태그가 {tags}개입니다(최대 {instagram.MAX_HASHTAGS})")
-        extra = f"browser|{fit}|white"
+        extra = f"browser|{fit}"
     done = folder.already_posted()
     return {
         "ok": True, "platform": plat, "name": folder.path.name, "path": str(folder.path),
         "text": folder.text, "text_source": folder.text_source, "images": images,
         "count": count, "notes": notes, "problems": problems,
         "posted": [{"time": r.get("time"), "url": r.get("url"), "ids": r.get("ids") or []} for r in done],
-        "code": folder.confirm_code(extra),
+        "code": folder.confirm_code(extra), "first_ratio": first_ratio,
     }
 
 
@@ -178,7 +192,7 @@ def publish(body: dict) -> dict:
         if STATE.job["running"]:
             return {"ok": False, "error": "다른 작업이 진행 중입니다."}
     plat, path = body["platform"], body["path"]
-    fit, reply = body.get("fit", "pad"), body.get("reply", "")
+    fit, reply = body.get("fit", "original"), body.get("reply", "")
     detail = post_detail(path, plat, fit, reply)
     if not detail.get("ok"):
         return detail
@@ -209,8 +223,9 @@ def _run(plat: str, path: str, fit: str, reply: str, manual: bool) -> None:
                                        "complete": len(ids) == len(x_api.split_images(folder.images))})
             result = {"ok": True, "message": "X에 올렸습니다.", "url": f"https://x.com/i/status/{ids[0]}"}
         else:
-            _, prepared, _ = instagram_api.prepare_images(folder.images, fit, "white")
-            r = instagram.post(prepared, folder.text, share=not manual, log=STATE.log, stop=STATE.stop.is_set)
+            files = instagram.browser_files(folder.images)
+            r = instagram.post(files, folder.text, share=not manual, log=STATE.log, stop=STATE.stop.is_set,
+                               ratio=fit if fit in instagram.RATIOS else "original")
             if r.get("shared"):
                 folder.add_record({"via": "browser", "screenshot": r["screenshot"]})
                 result = {"ok": True, "message": "인스타에 공유했습니다."}
@@ -318,7 +333,7 @@ class Handler(BaseHTTPRequestHandler):
         elif u.path == "/api/posts":
             self._json(list_posts())
         elif u.path == "/api/post":
-            self._json(post_detail(q["path"][0], q["platform"][0], q.get("fit", ["pad"])[0], q.get("reply", [""])[0]))
+            self._json(post_detail(q["path"][0], q["platform"][0], q.get("fit", ["original"])[0], q.get("reply", [""])[0]))
         elif u.path == "/api/credits":
             try:
                 self._json({"ok": True, **x_api.credits()})

@@ -180,7 +180,7 @@
 <script>
 const T = "__TOKEN__";
 const $ = s => document.querySelector(s);
-const state = { posts: [], sel: null, plat: "x", fit: "pad", manual: true, reply: "", detail: null, slide: 0 };
+const state = { posts: [], sel: null, plat: "x", fit: "original", manual: true, reply: "", detail: null, slide: 0 };
 const ACCOUNTS = { x: "@madcat009", instagram: "madcat135" };
 
 async function api(path, body) {
@@ -243,12 +243,12 @@ function previewX(d) {
 function previewIG(d) {
   const n = d.images.length, s = Math.min(state.slide, n - 1);
   const cur = d.images[s];
-  const ratio = state.fit === "pad" || n > 1 ? (d.notes[0].includes("4:5") ? "4/5" : "1/1") : "4/5";
+  const ratio = state.fit === "original" ? (d.first_ratio || "1/1") : state.fit.replace(":", "/");
   return `<div class="card">
     <div class="post" style="padding-bottom:10px"><div class="who"><div class="avatar" style="background:linear-gradient(45deg,#f58529,#dd2a7b,#8134af)">IG</div>
       <div><div class="h">${ACCOUNTS.instagram}</div><div class="s">인스타그램</div></div></div></div>
     <div class="ig-frame" style="--ratio:${ratio}">
-      <img src="${img(cur.path, 900)}" title="${esc(cur.name)}">
+      <img src="${img(cur.path, 900)}" title="${esc(cur.name)}" style="object-fit:cover">
       ${n > 1 ? `<span class="count">${s + 1}/${n}</span>` : ""}
       ${s > 0 ? `<button class="nav l" data-d="-1">‹</button>` : ""}
       ${s < n - 1 ? `<button class="nav r" data-d="1">›</button>` : ""}
@@ -277,8 +277,8 @@ function renderDetail() {
   const opts = isX ? `
       <div class="opt" style="display:block"><div class="t">답글 글</div><div class="d">사진이 5장 이상일 때 이어지는 답글에 붙일 글(비워도 됨)</div>
         <input type="text" id="reply" value="${esc(state.reply)}" placeholder="예: 이어서 📷"></div>` : `
-      <div class="opt"><div><div class="t">비율 맞추기</div><div class="d">여백은 사진 전체를 살리고, 자르기는 가운데만 남깁니다</div></div>
-        <div class="mini" id="fit"><button data-f="pad" class="${state.fit === "pad" ? "on" : ""}">흰 여백</button><button data-f="crop" class="${state.fit === "crop" ? "on" : ""}">자르기</button></div></div>
+      <div class="opt"><div><div class="t">비율</div><div class="d">원본은 자르지 않고 올립니다(여러 장이면 첫 사진 비율 기준)</div></div>
+        <div class="mini" id="fit">${[["original", "원본"], ["1:1", "1:1"], ["4:5", "4:5"], ["16:9", "16:9"], ["9:16", "9:16"]].map(([f, t]) => `<button data-f="${f}" class="${state.fit === f ? "on" : ""}">${t}</button>`).join("")}</div></div>
       <div class="opt"><div><div class="t">공유는 내가 직접 누름</div><div class="d">켜 두면 공유 직전까지만 채우고 멈춥니다</div></div>
         <label class="switch"><input type="checkbox" id="manual" ${state.manual ? "checked" : ""}><span></span></label></div>`;
   $("#content").innerHTML = `

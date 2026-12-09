@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import random
+import hashlib
 import re
 import time
 from pathlib import Path
@@ -184,8 +185,32 @@ def _click_button(scope, *words: str, timeout: float = 15000) -> None:
     loc.first.click(timeout=timeout)
 
 
+# 인스타 '자르기 선택' 메뉴의 비율. 웹 화면에 없는 비율이면 원본으로 둔다.
+RATIOS = {"original": ("원본", "Original"), "1:1": ("1:1",), "4:5": ("4:5",), "16:9": ("16:9",), "9:16": ("9:16",)}
+UPLOAD_EXTS = {".jpg", ".jpeg", ".png"}
+
+
+def browser_files(images: list[Path]) -> list[Path]:
+    """웹 업로드용 파일. jpg/png 는 원본 그대로, 그 밖(webp 등)만 JPEG 으로 바꿔 ~/.snspost/prepared 에 둔다."""
+    from PIL import Image, ImageOps
+    out = []
+    for p in images:
+        if p.suffix.lower() in UPLOAD_EXTS:
+            out.append(p)
+            continue
+        d = HOME / "prepared" / "browser"
+        d.mkdir(parents=True, exist_ok=True)
+        key = hashlib.sha256(f"{p}|{p.stat().st_mtime_ns}".encode()).hexdigest()[:10]
+        dst = d / f"{p.stem}_{key}.jpg"
+        if not dst.exists():
+            im = ImageOps.exif_transpose(Image.open(p)).convert("RGB")
+            im.save(dst, "JPEG", quality=95)
+        out.append(dst)
+    return out
+
+
 def post(images: list[Path], caption: str, browser: str = "auto", share: bool = True,
-         keep_open_seconds: int = 900, log=print, stop=None) -> dict:
+         keep_open_seconds: int = 900, log=print, stop=None, ratio: str = "original") -> dict:
     """share=False 면 공유 직전 화면까지 채우고 창을 열어 둔다(사용자가 직접 공유)."""
     from playwright.sync_api import sync_playwright
 
@@ -211,12 +236,19 @@ def post(images: list[Path], caption: str, browser: str = "auto", share: bool = 
             page.locator('input[type="file"]').first.set_input_files([str(p) for p in images])
             _pause(3, 5)
 
-            # 기본값은 1:1로 잘리므로 '원본' 비율로 바꾼다.
-            log("  비율을 원본으로 바꾸는 중")
+            # 기본값은 1:1로 잘리므로 고른 비율(기본 원본)로 바꾼다.
+            words = RATIOS.get(ratio, RATIOS["original"])
+            log(f"  비율을 {words[0]}(으)로 바꾸는 중")
             try:
                 page.locator('svg[aria-label="자르기 선택"], svg[aria-label="Select crop"], svg[aria-label="Select Crop"]').first.click(timeout=8000)
                 _pause(0.5, 1)
-                page.locator('div[role="button"], button, span').filter(has_text=_any_text("원본", "Original")).first.click(timeout=8000)
+                opts = page.locator('div[role="button"], button, span')
+                want = opts.filter(has_text=_any_text(*words))
+                if want.count():
+                    want.first.click(timeout=8000)
+                else:
+                    log(f"  ! 인스타 화면에 {words[0]} 비율이 없어 원본으로 둡니다.")
+                    opts.filter(has_text=_any_text(*RATIOS["original"])).first.click(timeout=8000)
                 _pause()
             except Exception as e:  # 비율 버튼을 못 찾아도 계속 진행하되 알린다
                 log(f"  ! 비율 버튼을 찾지 못했습니다(1:1로 잘릴 수 있음): {e.__class__.__name__}")

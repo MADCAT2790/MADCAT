@@ -69,10 +69,13 @@ def preview(folder: PostFolder, extra: str = "", reply_text: str = "") -> tuple[
     else:
         via = ig_via(getattr(_ARGS, "via", "auto"))
         print(f"방식: {'공식 API' if via == 'api' else '브라우저'}")
-        out_dir, _, notes = instagram_api.prepare_images(folder.images, _ARGS.fit, _ARGS.pad_color)
-        for n_ in notes:
-            print("  " + n_)
-        print(f"올릴 사진 확인 폴더: {out_dir}")
+        if via == "api":
+            out_dir, _, notes = instagram_api.prepare_images(folder.images, _ARGS.fit, _ARGS.pad_color)
+            for n_ in notes:
+                print("  " + n_)
+            print(f"올릴 사진 확인 폴더: {out_dir}")
+        else:
+            print(f"  사진은 원본 그대로, 인스타 화면 비율: {getattr(_ARGS, 'ratio', 'original')}")
         limit = instagram_api.MAX_IMAGES if via == "api" else instagram.MAX_IMAGES
         if len(folder.images) > limit:
             problems.append(f"인스타는 한 게시물에 {limit}장까지입니다(지금 {len(folder.images)}장).")
@@ -104,7 +107,8 @@ def preview(folder: PostFolder, extra: str = "", reply_text: str = "") -> tuple[
         if folder.platform == "x" and getattr(_XARGS, "via", "api") == "browser":
             opts += " --via browser"
         if folder.platform == "instagram":
-            opts = f" --via {ig_via(_ARGS.via)} --fit {_ARGS.fit}" + (f" --pad-color {_ARGS.pad_color}" if _ARGS.pad_color != "white" else "")
+            opts = (f" --via api --fit {_ARGS.fit}" + (f" --pad-color {_ARGS.pad_color}" if _ARGS.pad_color != "white" else "")
+                    if ig_via(_ARGS.via) == "api" else f" --via browser --ratio {getattr(_ARGS, 'ratio', 'original')}")
         print(f"올리려면: snspost {'x' if folder.platform == 'x' else 'ig'} \"{folder.path}\"{opts} --confirm {code}")
     print("=" * 60)
     return code, problems
@@ -208,7 +212,7 @@ def cmd_x(args) -> int:
 
 
 # ---------------- 인스타그램 ----------------
-_ARGS = argparse.Namespace(via="auto", fit="pad", pad_color="white")
+_ARGS = argparse.Namespace(via="auto", fit="pad", pad_color="white", ratio="original")
 
 
 def ig_via(via: str) -> str:
@@ -250,16 +254,17 @@ def cmd_ig(args) -> int:
 
     folder = PostFolder.load(args.target, "instagram")
     via = ig_via(args.via)
-    extra = f"{via}|{args.fit}|{args.pad_color}"
+    extra = f"{via}|{args.fit}|{args.pad_color}" if via == "api" else f"browser|{args.ratio}"
     if not _check_confirm(folder, args, extra):
         return 0 if not args.confirm else 1
-    _, prepared, _ = instagram_api.prepare_images(folder.images, args.fit, args.pad_color)
     if via == "api":
+        _, prepared, _ = instagram_api.prepare_images(folder.images, args.fit, args.pad_color)
         result = instagram_api.post(prepared, folder.text, args.image_base_url)
         folder.add_record({"via": "api", **result})
         print(f"완료: {result.get('url') or result['media_id']}")
         return 0
-    result = instagram.post(prepared, folder.text, browser=args.browser, share=not args.manual)
+    result = instagram.post(instagram.browser_files(folder.images), folder.text, browser=args.browser,
+                            share=not args.manual, ratio=args.ratio)
     if result.get("shared"):
         folder.add_record({"via": "browser", "screenshot": result["screenshot"]})
         print("완료: 인스타그램에 공유했습니다.")
@@ -269,7 +274,7 @@ def cmd_ig(args) -> int:
 def cmd_preview(args) -> int:
     for platform in ("x", "instagram"):
         try:
-            extra = "reply:" if platform == "x" else f"{ig_via('auto')}|pad|white"
+            extra = "reply:" if platform == "x" else ("api|pad|white" if ig_via('auto') == "api" else "browser|original")
             preview(PostFolder.load(args.folder, platform), extra)
         except (ValueError, FileNotFoundError) as e:
             print(f"[{PLATFORM_NAMES[platform]}] 건너뜀: {e}")
@@ -341,7 +346,9 @@ def main(argv: list[str] | None = None) -> int:
     pi.add_argument("--confirm", help="미리보기에서 받은 확인 코드")
     pi.add_argument("--force", action="store_true")
     pi.add_argument("--via", choices=["auto", "api", "browser"], default="auto", help="auto: 토큰 있으면 API")
-    pi.add_argument("--fit", choices=["pad", "crop"], default="pad", help="비율 맞추기: pad 여백(기본) / crop 가운데 자르기")
+    pi.add_argument("--fit", choices=["pad", "crop"], default="pad", help="(API 방식) 비율 맞추기: pad 여백(기본) / crop 가운데 자르기")
+    pi.add_argument("--ratio", choices=list(instagram.RATIOS), default="original",
+                    help="(브라우저 방식) 인스타 화면에서 고를 비율. 기본 original(원본, 사진은 그대로 올림)")
     pi.add_argument("--pad-color", default="white", help="여백 색(white, black, #RRGGBB)")
     pi.add_argument("--image-base-url", help="(API) cloudflared 대신 쓸, 사진이 이미 올라가 있는 공개 주소")
     pi.add_argument("--manual", action="store_true", help="(브라우저) 공유 직전까지만 채우고 공유는 직접 누름")
