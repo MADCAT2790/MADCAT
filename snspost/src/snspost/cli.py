@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import getpass
+from pathlib import Path
 import sys
 
 from . import instagram, instagram_api, secrets, x_api, x_browser
@@ -269,9 +270,9 @@ def cmd_preview(args) -> int:
 
 
 def cmd_app(args) -> int:
-    from . import gui
+    from . import webapp
 
-    gui.main()
+    webapp.main()
     return 0
 
 
@@ -288,10 +289,18 @@ def cmd_shortcut(args) -> int:
     if sys.platform != "win32":
         print(f"윈도우 전용입니다. 실행 파일: {exe}")
         return 1
+    from importlib import resources
+
+    # 패키지 안 아이콘을 사용자 폴더로 복사해 바로가기 아이콘으로 쓴다(재설치해도 경로 유지)
+    icon_dir = Path(os.path.expanduser("~")) / ".snspost"
+    icon_dir.mkdir(parents=True, exist_ok=True)
+    icon = icon_dir / "snspost.ico"
+    icon.write_bytes(resources.files("snspost").joinpath("icon.ico").read_bytes())
     ps = (
         "$d=[Environment]::GetFolderPath('Desktop');"
         "$s=(New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $d 'SNS 업로드.lnk'));"
-        f"$s.TargetPath='{exe}';$s.WorkingDirectory='{os.path.expanduser('~')}';$s.Save()"
+        f"$s.TargetPath='{exe}';$s.WorkingDirectory='{os.path.expanduser('~')}';"
+        f"$s.IconLocation='{icon},0';$s.Save()"
     )
     subprocess.run(["powershell", "-NoProfile", "-Command", ps], check=True)
     print("바탕화면에 'SNS 업로드' 바로가기를 만들었습니다.")

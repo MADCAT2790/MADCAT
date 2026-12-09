@@ -14,7 +14,7 @@ dependencies = [
 snspost = "snspost.cli:main"
 
 [project.gui-scripts]
-snspost-app = "snspost.gui:main"
+snspost-app = "snspost.webapp:main"
 
 [build-system]
 requires = ["hatchling"]

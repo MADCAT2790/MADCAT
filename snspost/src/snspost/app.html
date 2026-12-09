@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>SNS 업로드</title>
+<link rel="icon" href="/favicon.ico">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg: #f5f6f8; --panel: #ffffff; --line: #e6e8ec; --text: #16181d; --sub: #6b7280; --faint: #9aa1ac;
+    --accent: #2f6fed; --accent-weak: #eaf1ff; --ok: #12a150; --ok-weak: #e7f6ee; --warn: #b7791f; --warn-weak: #fdf5e6;
+    --bad: #d93a3a; --bad-weak: #fdecec; --x: #0f1419; --ig: #d6246e;
+    --r: 12px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; font-size: 14px;
+         color: var(--text); background: var(--bg); -webkit-font-smoothing: antialiased; }
+  button { font: inherit; cursor: pointer; }
+  .app { display: grid; grid-template-columns: 300px 1fr; height: 100vh; }
+
+  /* 사이드바 */
+  .side { background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  .brand { padding: 20px 20px 12px; font-weight: 700; font-size: 17px; letter-spacing: -0.2px; }
+  .root { margin: 0 16px 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg);
+          display: flex; gap: 8px; align-items: center; }
+  .root .path { flex: 1; min-width: 0; color: var(--sub); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+  .linkbtn { border: 0; background: none; color: var(--accent); font-weight: 600; padding: 2px 4px; font-size: 13px; }
+  .list { flex: 1; overflow: auto; padding: 4px 10px 16px; }
+  .item { padding: 12px 12px; border-radius: 10px; cursor: pointer; display: grid; gap: 6px; border: 1px solid transparent; }
+  .item:hover { background: #f3f5f8; }
+  .item.sel { background: var(--accent-weak); border-color: #cfdcfb; }
+  .item .nm { font-weight: 600; line-height: 1.35; word-break: keep-all; }
+  .item .meta { display: flex; gap: 6px; align-items: center; color: var(--sub); font-size: 12px; }
+  .chip { font-size: 11px; padding: 2px 7px; border-radius: 99px; background: #eef0f3; color: var(--sub); font-weight: 600; }
+  .chip.done { background: var(--ok-weak); color: var(--ok); }
+  .side .foot { border-top: 1px solid var(--line); padding: 12px 16px; display: flex; gap: 8px; }
+  .ghost { flex: 1; border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 8px; color: var(--text); font-size: 13px; }
+  .ghost:hover { background: #f3f5f8; }
+
+  /* 본문 */
+  .main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .top { display: flex; align-items: center; gap: 16px; padding: 18px 28px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  .top h1 { font-size: 18px; margin: 0; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: -0.3px; }
+  .seg { display: inline-flex; background: #eef0f3; border-radius: 10px; padding: 3px; }
+  .seg button { border: 0; background: none; padding: 7px 18px; border-radius: 8px; font-weight: 600; color: var(--sub); }
+  .seg button.on { background: var(--panel); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .content { flex: 1; overflow: auto; padding: 24px 28px 40px; display: grid; grid-template-columns: minmax(0, 560px) minmax(300px, 1fr); gap: 24px; align-items: start; }
+  .empty { margin: auto; color: var(--sub); text-align: center; padding: 80px 20px; }
+  .empty b { display: block; color: var(--text); font-size: 16px; margin-bottom: 6px; }
+
+  /* 미리보기 카드 */
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+  .post { padding: 16px 18px; }
+  .who { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .avatar { width: 38px; height: 38px; border-radius: 50%; background: #dfe3ea; display: grid; place-items: center; font-weight: 700; color: #fff; font-size: 13px; }
+  .who .h { font-weight: 700; }
+  .who .s { color: var(--sub); font-size: 13px; }
+  .caption { white-space: pre-wrap; line-height: 1.55; word-break: break-word; }
+  .caption .tag { color: var(--accent); }
+  .grid { margin-top: 12px; display: grid; gap: 3px; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); }
+  .grid img { width: 100%; height: 100%; object-fit: cover; display: block; background: #eee; }
+  .g1 { grid-template-columns: 1fr; } .g1 img { max-height: 520px; object-fit: contain; background: #f2f3f5; }
+  .g2 { grid-template-columns: 1fr 1fr; height: 300px; }
+  .g3 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; height: 300px; } .g3 img:first-child { grid-row: span 2; }
+  .g4 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; height: 340px; }
+  .thread { border-top: 1px solid var(--line); padding: 14px 18px; display: grid; grid-template-columns: 38px 1fr; gap: 10px; }
+  .thread .line { width: 2px; background: var(--line); margin: 0 auto; }
+  .thread .lbl { color: var(--sub); font-size: 12px; margin-bottom: 6px; }
+
+  .ig-frame { position: relative; background: #f2f3f5; aspect-ratio: var(--ratio, 4/5); }
+  .ig-frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  .nav { position: absolute; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; border-radius: 50%; border: 0;
+         background: rgba(255,255,255,.92); box-shadow: 0 1px 4px rgba(0,0,0,.2); font-size: 18px; line-height: 1; }
+  .nav.l { left: 10px; } .nav.r { right: 10px; }
+  .count { position: absolute; top: 10px; right: 10px; background: rgba(0,0,0,.6); color: #fff; font-size: 12px; padding: 3px 9px; border-radius: 99px; }
+  .dots { display: flex; gap: 5px; justify-content: center; padding: 10px 0 2px; }
+  .dots i { width: 6px; height: 6px; border-radius: 50%; background: #cfd4dc; }
+  .dots i.on { background: var(--accent); }
+  .strip { display: flex; gap: 6px; padding: 10px 18px 14px; overflow-x: auto; }
+  .strip img { width: 56px; height: 70px; object-fit: cover; border-radius: 6px; border: 2px solid transparent; cursor: pointer; opacity: .75; }
+  .strip img.on { border-color: var(--accent); opacity: 1; }
+
+  /* 오른쪽 패널 */
+  .panel { display: grid; gap: 16px; position: sticky; top: 0; }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 16px 18px; }
+  .box h3 { margin: 0 0 12px; font-size: 13px; color: var(--sub); font-weight: 600; }
+  .meter { height: 8px; background: #eef0f3; border-radius: 99px; overflow: hidden; margin: 8px 0 6px; }
+  .meter i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+  .meter.over i { background: var(--bad); }
+  .num { font-size: 22px; font-weight: 700; letter-spacing: -0.5px; }
+  .num small { font-size: 13px; color: var(--sub); font-weight: 500; }
+  .hint { color: var(--faint); font-size: 12px; }
+  .msg { display: flex; gap: 8px; padding: 9px 11px; border-radius: 8px; font-size: 13px; line-height: 1.45; margin-top: 8px; }
+  .msg.info { background: #f3f5f8; color: #3f4654; }
+  .msg.warn { background: var(--warn-weak); color: var(--warn); }
+  .msg.bad { background: var(--bad-weak); color: var(--bad); }
+  .msg.ok { background: var(--ok-weak); color: var(--ok); }
+  .opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; }
+  .opt + .opt { border-top: 1px solid var(--line); }
+  .opt .t { font-weight: 600; } .opt .d { color: var(--sub); font-size: 12px; margin-top: 2px; }
+  .mini { display: inline-flex; background: #eef0f3; border-radius: 8px; padding: 2px; }
+  .mini button { white-space: nowrap; border: 0; background: none; padding: 5px 10px; border-radius: 6px; font-size: 12px; color: var(--sub); font-weight: 600; }
+  .mini button.on { background: var(--panel); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .switch { position: relative; width: 40px; height: 22px; flex: none; }
+  .switch input { display: none; }
+  .switch span { position: absolute; inset: 0; background: #cfd4dc; border-radius: 99px; transition: .15s; }
+  .switch span::after { content: ""; position: absolute; width: 18px; height: 18px; left: 2px; top: 2px; background: #fff; border-radius: 50%; transition: .15s; }
+  .switch input:checked + span { background: var(--accent); }
+  .switch input:checked + span::after { left: 20px; }
+  input[type=text] { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; margin-top: 6px; }
+  .actions { display: grid; gap: 8px; }
+  .row { display: flex; gap: 8px; }
+  .primary { border: 0; border-radius: 10px; padding: 13px; font-weight: 700; font-size: 15px; color: #fff; background: var(--x); }
+  .primary.ig { background: linear-gradient(90deg, #f58529, #dd2a7b 55%, #8134af); }
+  .primary:disabled { background: #c9ced6; cursor: not-allowed; }
+
+  /* 확인 창, 진행 상태 */
+  .veil { position: fixed; inset: 0; background: rgba(15,20,30,.45); display: none; place-items: center; z-index: 10; }
+  .veil.on { display: grid; }
+  .modal { background: var(--panel); border-radius: 16px; width: 440px; max-width: calc(100vw - 40px); padding: 24px; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+  .modal h2 { margin: 0 0 6px; font-size: 18px; }
+  .modal .sum { margin: 14px 0 18px; border: 1px solid var(--line); border-radius: 10px; }
+  .modal .sum div { display: flex; justify-content: space-between; padding: 9px 12px; gap: 12px; }
+  .modal .sum div + div { border-top: 1px solid var(--line); }
+  .modal .sum span:first-child { color: var(--sub); }
+  .modal .sum span:last-child { font-weight: 600; text-align: right; }
+  .modal .btns { display: flex; gap: 8px; justify-content: flex-end; }
+  .modal .btns button { border-radius: 10px; padding: 10px 18px; font-weight: 600; }
+  .cancel { border: 1px solid var(--line); background: var(--panel); }
+  .go { border: 0; background: var(--accent); color: #fff; }
+  .log { margin-top: 12px; background: #0f1419; color: #d7dde6; border-radius: 10px; padding: 12px; font: 12px/1.6 Consolas, monospace; max-height: 220px; overflow: auto; white-space: pre-wrap; }
+  .spinner { width: 16px; height: 16px; border: 2px solid #cfd4dc; border-top-color: var(--accent); border-radius: 50%; animation: s 0.8s linear infinite; display: inline-block; vertical-align: -3px; margin-right: 6px; }
+  @keyframes s { to { transform: rotate(360deg); } }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #16181d; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 13px; display: none; z-index: 20; }
+  .toast.on { display: block; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand">SNS 업로드</div>
+    <div class="root"><div class="path" id="rootPath">폴더를 골라 주세요</div><button class="linkbtn" id="pickRoot">변경</button></div>
+    <div class="list" id="list"></div>
+    <div class="foot">
+      <button class="ghost" id="xCheck">X 연결 확인</button>
+      <button class="ghost" id="igLogin">인스타 로그인</button>
+    </div>
+  </aside>
+  <main class="main">
+    <div class="top">
+      <h1 id="title">게시물을 고르세요</h1>
+      <div class="seg" id="seg">
+        <button data-p="x" class="on">X</button>
+        <button data-p="instagram">인스타그램</button>
+      </div>
+    </div>
+    <div class="content" id="content">
+      <div class="empty" style="grid-column: 1 / -1"><b>왼쪽에서 게시물을 고르세요</b>사진과 글을 실제 게시물 모양으로 보여 드립니다.</div>
+    </div>
+  </main>
+</div>
+
+<div class="veil" id="veil"><div class="modal" id="modal"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const T = "__TOKEN__";
+const $ = s => document.querySelector(s);
+const state = { posts: [], sel: null, plat: "x", fit: "pad", manual: true, reply: "", detail: null, slide: 0 };
+const ACCOUNTS = { x: "@madcat009", instagram: "madcat135" };
+
+async function api(path, body) {
+  const url = path + (path.includes("?") ? "&" : "?") + "t=" + T;
+  const r = await fetch(url, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  return r.json();
+}
+const img = (p, w) => `/img?path=${encodeURIComponent(p)}&w=${w}&t=${T}`;
+const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const tagify = s => esc(s).replace(/(^|\s)([#@][^\s#@]+)/g, '$1<span class="tag">$2</span>');
+function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("on"); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("on"), 3500); }
+
+async function loadPosts() {
+  const d = await api("/api/posts");
+  state.posts = d.posts;
+  $("#rootPath").textContent = d.root || "폴더를 골라 주세요";
+  $("#rootPath").title = d.root || "";
+  renderList();
+}
+function renderList() {
+  $("#list").innerHTML = state.posts.map((p, i) => `
+    <div class="item ${state.sel === p.path ? "sel" : ""}" data-i="${i}">
+      <div class="nm">${esc(p.name)}</div>
+      <div class="meta">사진 ${p.images}장
+        <span class="chip ${p.posted.x ? "done" : ""}">X ${p.posted.x ? "올림" : "대기"}</span>
+        <span class="chip ${p.posted.instagram ? "done" : ""}">인스타 ${p.posted.instagram ? "올림" : "대기"}</span>
+      </div>
+    </div>`).join("") || `<div class="empty" style="padding:40px 10px">게시물 폴더가 없습니다.<br>위의 "변경"으로 폴더를 골라 주세요.</div>`;
+  document.querySelectorAll(".item").forEach(el => el.onclick = () => { state.sel = state.posts[el.dataset.i].path; state.slide = 0; renderList(); loadDetail(); });
+}
+
+async function loadDetail() {
+  if (!state.sel) return;
+  const my = state.req = (state.req || 0) + 1;
+  $("#content").innerHTML = `<div class="empty" style="grid-column:1/-1"><span class="spinner"></span>${state.plat === "x" ? "불러오는 중" : "인스타용 사진을 준비하는 중(비율 맞추기)"}…</div>`;
+  const q = `/api/post?path=${encodeURIComponent(state.sel)}&platform=${state.plat}&fit=${state.fit}&reply=${encodeURIComponent(state.reply)}`;
+  const d = await api(q);
+  if (my !== state.req) return;  // 그 사이 다른 게시물·탭을 눌렀으면 버림
+  state.detail = d;
+  renderDetail();
+}
+
+function previewX(d) {
+  const groups = [];
+  d.images.forEach(im => (groups[im.group] = groups[im.group] || []).push(im));
+  const gridOf = g => `<div class="grid g${g.length}">${g.map(im => `<img src="${img(im.path, 700)}" title="${esc(im.name)}">`).join("")}</div>`;
+  let html = `<div class="card"><div class="post">
+    <div class="who"><div class="avatar" style="background:#0f1419">X</div><div><div class="h">MADCAT009</div><div class="s">${ACCOUNTS.x}</div></div></div>
+    <div class="caption">${tagify(d.text)}</div>${gridOf(groups[0] || [])}</div>`;
+  groups.slice(1).forEach((g, i) => {
+    html += `<div class="thread"><div class="line"></div><div><div class="lbl">답글 ${i + 1}</div>
+      ${state.reply ? `<div class="caption">${tagify(state.reply)}</div>` : ""}${gridOf(g)}</div></div>`;
+  });
+  return html + `</div>`;
+}
+function previewIG(d) {
+  const n = d.images.length, s = Math.min(state.slide, n - 1);
+  const cur = d.images[s];
+  const ratio = state.fit === "pad" || n > 1 ? (d.notes[0].includes("4:5") ? "4/5" : "1/1") : "4/5";
+  return `<div class="card">
+    <div class="post" style="padding-bottom:10px"><div class="who"><div class="avatar" style="background:linear-gradient(45deg,#f58529,#dd2a7b,#8134af)">IG</div>
+      <div><div class="h">${ACCOUNTS.instagram}</div><div class="s">인스타그램</div></div></div></div>
+    <div class="ig-frame" style="--ratio:${ratio}">
+      <img src="${img(cur.path, 900)}" title="${esc(cur.name)}">
+      ${n > 1 ? `<span class="count">${s + 1}/${n}</span>` : ""}
+      ${s > 0 ? `<button class="nav l" data-d="-1">‹</button>` : ""}
+      ${s < n - 1 ? `<button class="nav r" data-d="1">›</button>` : ""}
+    </div>
+    ${n > 1 ? `<div class="dots">${d.images.map((_, i) => `<i class="${i === s ? "on" : ""}"></i>`).join("")}</div>` : ""}
+    <div class="post" style="padding-top:8px"><div class="caption"><b>${ACCOUNTS.instagram}</b> ${tagify(d.text)}</div></div>
+    ${n > 1 ? `<div class="strip">${d.images.map((im, i) => `<img src="${img(im.path, 160)}" data-s="${i}" class="${i === s ? "on" : ""}">`).join("")}</div>` : ""}
+  </div>`;
+}
+
+function renderDetail() {
+  const d = state.detail;
+  const post = state.posts.find(p => p.path === state.sel);
+  $("#title").textContent = post ? post.name : "";
+  if (!d.ok) {
+    $("#content").innerHTML = `<div class="empty" style="grid-column:1/-1"><b>이 게시물에는 ${state.plat === "x" ? "X" : "인스타"}용 글이 없습니다</b>${esc(d.error || "")}</div>`;
+    return;
+  }
+  const c = d.count, pct = Math.min(100, c.n / c.max * 100), over = c.n > c.max;
+  const msgs = [
+    ...d.problems.map(t => `<div class="msg bad">✕ ${esc(t)}</div>`),
+    ...d.notes.map(t => `<div class="msg info">ⓘ ${esc(t)}</div>`),
+    ...d.posted.map(r => `<div class="msg warn">이미 올린 게시물입니다 (${esc((r.time || "").replace("T", " "))})${r.url ? ` · <a href="${r.url}" target="_blank">보기</a>` : ""}</div>`),
+  ].join("");
+  const isX = state.plat === "x";
+  const opts = isX ? `
+      <div class="opt" style="display:block"><div class="t">답글 글</div><div class="d">사진이 5장 이상일 때 이어지는 답글에 붙일 글(비워도 됨)</div>
+        <input type="text" id="reply" value="${esc(state.reply)}" placeholder="예: 이어서 📷"></div>` : `
+      <div class="opt"><div><div class="t">비율 맞추기</div><div class="d">여백은 사진 전체를 살리고, 자르기는 가운데만 남깁니다</div></div>
+        <div class="mini" id="fit"><button data-f="pad" class="${state.fit === "pad" ? "on" : ""}">흰 여백</button><button data-f="crop" class="${state.fit === "crop" ? "on" : ""}">자르기</button></div></div>
+      <div class="opt"><div><div class="t">공유는 내가 직접 누름</div><div class="d">켜 두면 공유 직전까지만 채우고 멈춥니다</div></div>
+        <label class="switch"><input type="checkbox" id="manual" ${state.manual ? "checked" : ""}><span></span></label></div>`;
+  $("#content").innerHTML = `
+    <div>${isX ? previewX(d) : previewIG(d)}</div>
+    <div class="panel">
+      <div class="box"><h3>글자 수</h3>
+        <div class="num">${c.n.toLocaleString()} <small>/ ${c.max.toLocaleString()}</small></div>
+        <div class="meter ${over ? "over" : ""}"><i style="width:${pct}%"></i></div>
+        <div class="hint">${c.note ? esc(c.note) + " · " : ""}글 파일: ${esc(d.text_source)}</div>
+        ${msgs}
+        ${!d.problems.length && !d.posted.length ? `<div class="msg ok">✓ 올릴 준비가 됐습니다</div>` : ""}
+      </div>
+      <div class="box"><h3>설정</h3>${opts}</div>
+      <div class="actions">
+        <button class="primary ${isX ? "" : "ig"}" id="publish" ${d.problems.length ? "disabled" : ""}>${isX ? "X에 올리기" : (state.manual ? "인스타 공유 직전까지 채우기" : "인스타에 올리기")}</button>
+        <div class="row"><button class="ghost" id="editText">글 고치기(메모장)</button><button class="ghost" id="openFolder">폴더 열기</button><button class="ghost" id="reload">새로 보기</button></div>
+      </div>
+    </div>`;
+  bindDetail();
+}
+
+function bindDetail() {
+  document.querySelectorAll(".nav").forEach(b => b.onclick = () => { state.slide += +b.dataset.d; renderDetail(); });
+  document.querySelectorAll(".strip img").forEach(b => b.onclick = () => { state.slide = +b.dataset.s; renderDetail(); });
+  document.querySelectorAll("#fit button").forEach(b => b.onclick = () => { state.fit = b.dataset.f; loadDetail(); });
+  const m = $("#manual"); if (m) m.onchange = () => { state.manual = m.checked; renderDetail(); };
+  const r = $("#reply"); if (r) { let t; r.oninput = () => { state.reply = r.value; clearTimeout(t); t = setTimeout(loadDetail, 400); }; }
+  $("#editText").onclick = () => { api("/api/open-text", { path: state.sel, platform: state.plat }); toast("메모장에서 고치고 저장한 뒤 '새로 보기'를 누르세요"); };
+  $("#openFolder").onclick = () => api("/api/open-folder", { path: state.sel });
+  $("#reload").onclick = () => { loadPosts(); loadDetail(); };
+  $("#publish").onclick = confirmPublish;
+}
+
+function modal(html) { $("#modal").innerHTML = html; $("#veil").classList.add("on"); }
+function closeModal() { $("#veil").classList.remove("on"); }
+
+function confirmPublish(force = false) {
+  const d = state.detail, isX = d.platform === "x";
+  if (d.platform !== state.plat || d.path !== state.sel) return loadDetail();
+  const rows = [
+    ["게시물", d.name], ["계정", isX ? ACCOUNTS.x : ACCOUNTS.instagram], ["사진", `${d.images.length}장`],
+    ...(isX ? [["방식", d.images.length > 4 ? "공식 API · 답글로 나눔" : "공식 API"], ["비용", "글 1개당 약 $0.015"]]
+            : [["방식", "웨일 전용 창"], ["공유 버튼", state.manual ? "직접 누름(채우기만)" : "자동으로 누름"]]),
+  ];
+  modal(`<h2>${isX ? "X에 올릴까요?" : (state.manual ? "인스타 화면을 채울까요?" : "인스타에 올릴까요?")}</h2>
+    <div class="hint">${isX || !state.manual ? "누르는 즉시 실제로 게시됩니다." : "사진과 글만 채우고 공유는 누르지 않습니다."}</div>
+    <div class="sum">${rows.map(([a, b]) => `<div><span>${a}</span><span>${esc(b)}</span></div>`).join("")}</div>
+    <div class="btns"><button class="cancel" id="mNo">취소</button><button class="go" id="mGo">${isX || !state.manual ? "올리기" : "채우기"}</button></div>`);
+  $("#mNo").onclick = closeModal;
+  $("#mGo").onclick = () => startPublish(force);
+}
+
+async function startPublish(force) {
+  const r = await api("/api/publish", { path: state.detail.path, platform: state.detail.platform, code: state.detail.code, fit: state.fit,
+                                        reply: state.reply, manual: state.manual, force });
+  if (!r.ok) {
+    if (r.already && confirm("이미 올린 게시물입니다. 그래도 다시 올릴까요?")) return startPublish(true);
+    modal(`<h2>올리지 않았습니다</h2><div class="msg bad">${esc(r.error)}</div><div class="btns" style="margin-top:16px"><button class="cancel" id="mNo">닫기</button></div>`);
+    $("#mNo").onclick = () => { closeModal(); loadDetail(); };
+    return;
+  }
+  watchJob("올리는 중");
+}
+
+function watchJob(title) {
+  modal(`<h2><span class="spinner"></span>${title}</h2><div class="hint">창을 닫지 마세요.</div><div class="log" id="jlog"></div><div class="btns" id="jbtns" style="margin-top:16px"></div>`);
+  const tick = async () => {
+    const j = await api("/api/job");
+    const el = $("#jlog"); if (el) { el.textContent = j.log.join("\n") || "준비 중…"; el.scrollTop = el.scrollHeight; }
+    if (j.running) return setTimeout(tick, 1000);
+    const res = j.result || {};
+    $("#modal h2").innerHTML = res.ok ? "✓ 완료" : "오류";
+    $("#jbtns").innerHTML = `${res.url ? `<a class="go" style="text-decoration:none;padding:10px 18px;border-radius:10px" href="${res.url}" target="_blank">게시물 보기</a>` : ""}<button class="cancel" id="mNo">닫기</button>`;
+    if (el) el.insertAdjacentHTML("beforebegin", `<div class="msg ${res.ok ? "ok" : "bad"}">${esc(res.message || "")}</div>`);
+    $("#mNo").onclick = () => { closeModal(); loadPosts(); loadDetail(); };
+  };
+  tick();
+}
+
+$("#seg").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  state.plat = b.dataset.p; state.slide = 0;
+  document.querySelectorAll("#seg button").forEach(x => x.classList.toggle("on", x === b));
+  loadDetail();
+};
+$("#pickRoot").onclick = async () => { toast("폴더 고르는 창이 떴습니다"); const d = await api("/api/pick-root", {}); state.sel = null; await loadPosts(); };
+$("#xCheck").onclick = async () => { const r = await api("/api/x-check", {}); if (r.ok) watchJob("X 연결 확인 중"); else toast(r.error); };
+$("#igLogin").onclick = async () => { const r = await api("/api/ig-login", {}); if (r.ok) watchJob("인스타 로그인 창 확인 중"); else toast(r.error); };
+setInterval(() => api("/api/job"), 15000);  // 앱이 열려 있다는 신호
+loadPosts();
+</script>
+</body>
+</html>
