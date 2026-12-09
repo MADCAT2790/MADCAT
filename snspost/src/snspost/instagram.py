@@ -36,7 +36,7 @@ def _any_text(*words: str) -> re.Pattern:
 
 def launch(p, browser: str = "auto", headless: bool = False):
     """snspost 전용 프로필로 브라우저를 연다. auto: 웨일 → (실패 시) 엣지.
-    웨일은 Playwright가 직접 띄우면 바로 꺼져서, 웨일을 따로 띄운 뒤 디버그 포트로 붙는다.
+    Application\\whale.exe 는 런처라서 바로 끝나므로, 버전 폴더의 whale.exe 를 쓴다.
     브라우저마다 프로필 폴더를 따로 둔다."""
     def _kwargs(name):
         d = PROFILE_DIR.with_name(f"{PROFILE_DIR.name}-{name}")
@@ -45,13 +45,14 @@ def launch(p, browser: str = "auto", headless: bool = False):
 
     errors = []
     if browser in ("auto", "whale"):
-        for exe in WHALE_CANDIDATES:
-            if Path(exe).is_file():
-                try:
-                    return _launch_cdp(p, exe, Path(_kwargs("whale")["user_data_dir"]))
-                except Exception as e:
-                    errors.append(f"웨일: {str(e).splitlines()[0]}")
-                break
+        exe = _whale_exe()
+        if exe:
+            try:
+                return p.chromium.launch_persistent_context(executable_path=exe, **_kwargs("whale"))
+            except Exception as e:
+                errors.append(f"웨일: {str(e).splitlines()[0]} (snspost 웨일 창이 이미 열려 있으면 닫고 다시 해 주세요)")
+        else:
+            errors.append("웨일: 실행 파일을 찾지 못함")
     if browser in ("auto", "edge"):
         if errors:
             print("! 웨일을 열지 못해 엣지로 엽니다: " + " / ".join(errors))
@@ -64,6 +65,22 @@ def launch(p, browser: str = "auto", headless: bool = False):
             return p.chromium.launch_persistent_context(executable_path=browser, **_kwargs("custom"))
         raise RuntimeError(f"알 수 없는 브라우저: {browser}")
     raise RuntimeError("브라우저를 열지 못했습니다. " + " / ".join(errors))
+
+
+def _whale_exe() -> str | None:
+    """Application\\<버전>\\whale.exe 중 가장 높은 버전."""
+    for launcher in WHALE_CANDIDATES:
+        app = Path(launcher).parent
+        if not app.is_dir():
+            continue
+        found = []
+        for d in app.iterdir():
+            exe = d / "whale.exe"
+            if d.is_dir() and exe.is_file() and re.fullmatch(r"[\d.]+", d.name):
+                found.append((tuple(int(x) for x in d.name.split(".")), str(exe)))
+        if found:
+            return max(found)[1]
+    return None
 
 
 class _CdpContext:
