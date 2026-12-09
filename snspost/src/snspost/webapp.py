@@ -21,7 +21,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from pathlib import Path
 
-from . import instagram, instagram_api, x_api
+from . import dm, instagram, instagram_api, x_api
 from .post_folder import PostFolder
 
 HOME = Path(os.environ.get("SNSPOST_HOME", Path.home() / ".snspost"))
@@ -285,6 +285,49 @@ def ig_login() -> dict:
     return {"ok": ok, "message": "인스타 로그인되어 있습니다." if ok else "로그인을 확인하지 못했습니다."}
 
 
+# ---------------- DM(글만) ----------------
+def dm_detail() -> dict:
+    path = STATE.settings.get("dm_list")
+    if not path:
+        return {"ok": True, "path": None}
+    try:
+        c = dm.check(path)
+    except Exception as e:
+        return {"ok": False, "path": path, "error": str(e)}
+    rows = [{k: r.get(k, "") for k in ("name", "username", "display", "text", "status", "note")} for r in c["rows"]]
+    return {"ok": True, "path": path, "rows": rows, "count": len(c["send"]), "cost": c["cost"],
+            "code": c["code"], "problems": c["problems"]}
+
+
+def dm_send(body: dict) -> dict:
+    path = STATE.settings.get("dm_list")
+    if not path:
+        return {"ok": False, "error": "목록 파일을 먼저 골라 주세요."}
+    c = dm.check(path)
+    if c["problems"]:
+        return {"ok": False, "error": "문제가 있어 보내지 않습니다: " + ", ".join(c["problems"])}
+    if not c["send"]:
+        return {"ok": False, "error": "보낼 사람이 없습니다(모두 이미 보냄)."}
+    if c["code"] != body.get("code"):
+        return {"ok": False, "error": "화면을 본 뒤에 목록이 바뀌었습니다. 새로 보고 다시 눌러 주세요.", "changed": True}
+
+    def run():
+        STATE.log(f"{len(c['send'])}명에게 보냅니다.")
+        ok, failed = dm.send_all(c["send"], log=STATE.log)
+        msg = f"{ok}명에게 보냈습니다." + (f" 못 보냄 {len(failed)}명: {', '.join(failed)}" if failed else "")
+        return {"ok": not failed, "message": msg}
+    return _bg(run)
+
+
+def pick_dm_list() -> str | None:
+    code = ("import tkinter as tk; from tkinter import filedialog; r=tk.Tk(); r.withdraw(); "
+            "r.attributes('-topmost', True); "
+            "print(filedialog.askopenfilename(title='DM 목록 CSV를 고르세요 (열: 이름, 아이디, 문구)', "
+            "filetypes=[('CSV', '*.csv'), ('모든 파일', '*.*')]) or '')")
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, encoding="utf-8")
+    return out.stdout.strip() or None
+
+
 def pick_root() -> str | None:
     code = ("import tkinter as tk; from tkinter import filedialog; r=tk.Tk(); r.withdraw(); "
             "r.attributes('-topmost', True); "
@@ -334,6 +377,8 @@ class Handler(BaseHTTPRequestHandler):
             self._json(list_posts())
         elif u.path == "/api/post":
             self._json(post_detail(q["path"][0], q["platform"][0], q.get("fit", ["original"])[0], q.get("reply", [""])[0]))
+        elif u.path == "/api/dm":
+            self._json(dm_detail())
         elif u.path == "/api/credits":
             try:
                 self._json({"ok": True, **x_api.credits()})
@@ -368,6 +413,19 @@ class Handler(BaseHTTPRequestHandler):
                 STATE.settings["root"] = p
                 _save(STATE.settings)
             self._json(list_posts())
+        elif u.path == "/api/dm-pick":
+            p = pick_dm_list()
+            if p:
+                STATE.settings["dm_list"] = p
+                _save(STATE.settings)
+            self._json(dm_detail())
+        elif u.path == "/api/dm-send":
+            self._json(dm_send(body))
+        elif u.path == "/api/dm-open":
+            p = STATE.settings.get("dm_list")
+            if p and sys.platform == "win32":
+                subprocess.Popen(["notepad.exe", p])
+            self._json({"ok": True})
         elif u.path == "/api/publish":
             self._json(publish(body))
         elif u.path == "/api/open-text":

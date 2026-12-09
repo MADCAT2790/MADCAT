@@ -143,6 +143,18 @@
   .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #16181d; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 13px; display: none; z-index: 20; }
   .toast.on { display: block; }
   a { color: var(--accent); }
+  .dmnav { margin: 0 16px 8px; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel);
+           font-weight: 600; text-align: left; display: flex; justify-content: space-between; align-items: center; }
+  .dmnav:hover { background: #f3f5f8; }
+  .dmnav.sel { background: var(--accent-weak); border-color: #cfdcfb; }
+  .dmtable { width: 100%; border-collapse: collapse; }
+  .dmtable th { text-align: left; font-size: 12px; color: var(--sub); font-weight: 600; padding: 10px 12px; border-bottom: 1px solid var(--line); background: #fafbfc; }
+  .dmtable td { padding: 11px 12px; border-bottom: 1px solid var(--line); vertical-align: top; line-height: 1.5; }
+  .dmtable tr:last-child td { border-bottom: 0; }
+  .dmtable .who2 b { display: block; } .dmtable .who2 span { color: var(--sub); font-size: 12px; }
+  .dmtable .txt { white-space: pre-wrap; word-break: break-word; }
+  .dmtable tr.skip td { color: var(--faint); }
+  .dmtable .chip { white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -150,6 +162,7 @@
   <aside class="side">
     <div class="brand">SNS 업로드</div>
     <div class="root"><div class="path" id="rootPath">폴더를 골라 주세요</div><button class="linkbtn" id="pickRoot">변경</button></div>
+    <button class="dmnav" id="dmNav">X DM 보내기 <span class="chip">글만</span></button>
     <div class="list" id="list"></div>
     <div class="credit" id="credit" title="눌러서 새로 고침">
       <div><div class="cl">X API 크레딧</div><div class="cv" id="creditVal">확인 중…</div></div>
@@ -180,7 +193,7 @@
 <script>
 const T = "__TOKEN__";
 const $ = s => document.querySelector(s);
-const state = { posts: [], sel: null, plat: "x", fit: "original", manual: true, reply: "", detail: null, slide: 0 };
+const state = { mode: "post", dm: null, posts: [], sel: null, plat: "x", fit: "original", manual: true, reply: "", detail: null, slide: 0 };
 const ACCOUNTS = { x: "@madcat009", instagram: "madcat135" };
 
 async function api(path, body) {
@@ -213,7 +226,7 @@ function renderList() {
         <span class="chip ${p.posted.instagram ? "done" : ""}">인스타 ${p.posted.instagram ? "올림" : "대기"}</span>
       </div>
     </div>`; }).join("") || `<div class="empty" style="padding:40px 10px">게시물 폴더가 없습니다.<br>위의 "변경"으로 폴더를 골라 주세요.</div>`;
-  document.querySelectorAll(".item").forEach(el => el.onclick = () => { state.sel = state.posts[el.dataset.i].path; state.slide = 0; renderList(); loadDetail(); });
+  document.querySelectorAll(".item").forEach(el => el.onclick = () => { setMode("post"); state.sel = state.posts[el.dataset.i].path; state.slide = 0; renderList(); loadDetail(); });
 }
 
 async function loadDetail() {
@@ -386,13 +399,83 @@ function watchJob(title) {
     $("#jbtns").innerHTML = `${res.url ? `<a class="go" style="text-decoration:none;padding:10px 18px;border-radius:10px" href="${res.url}" target="_blank">게시물 보기</a>` : ""}`
       + (mark ? `<button class="go" id="mMark">직접 올렸어요 ('올림' 표시)</button>` : "") + `<button class="cancel" id="mNo">닫기</button>`;
     if (el) el.insertAdjacentHTML("beforebegin", `<div class="msg ${res.ok ? "ok" : "bad"}">${esc(res.message || "")}</div>`);
-    const done = () => { closeModal(); loadPosts(); loadDetail(); };
+    const done = () => { closeModal(); if (state.mode === "dm") return loadDM(); loadPosts(); loadDetail(); };
     $("#mNo").onclick = done;
     if (mark) $("#mMark").onclick = async () => { await api("/api/mark-posted", job); done(); };
     loadCredits();
   };
   tick();
 }
+
+// ---------------- DM ----------------
+function setMode(m) {
+  state.mode = m;
+  $("#dmNav").classList.toggle("sel", m === "dm");
+  $("#seg").style.display = m === "dm" ? "none" : "";
+  if (m === "dm") { state.sel = null; renderList(); }
+}
+async function loadDM() {
+  $("#title").textContent = "X DM 보내기";
+  $("#content").innerHTML = `<div class="empty" style="grid-column:1/-1"><span class="spinner"></span>목록과 X 아이디를 확인하는 중…</div>`;
+  state.dm = await api("/api/dm");
+  renderDM();
+}
+function renderDM() {
+  const d = state.dm;
+  const pick = `<button class="ghost" id="dmPick" style="flex:none">목록 파일 고르기</button>`;
+  if (!d.path) {
+    $("#content").innerHTML = `<div class="empty" style="grid-column:1/-1"><b>DM 목록 CSV를 골라 주세요</b>열 이름: 이름, 아이디, 문구. 문구 칸의 글을 그대로 보냅니다.<br><br>${pick}</div>`;
+    $("#dmPick").onclick = pickDM; return;
+  }
+  if (!d.ok) {
+    $("#content").innerHTML = `<div class="empty" style="grid-column:1/-1"><b>목록을 읽지 못했습니다</b>${esc(d.error || "")}<br><br>${pick}</div>`;
+    $("#dmPick").onclick = pickDM; return;
+  }
+  const label = { send: "보낼 예정", skip: "건너뜀", bad: "문제" };
+  const cls = { send: "", skip: "done", bad: "" };
+  const rows = d.rows.map((r, i) => `<tr class="${r.status}"><td>${i + 1}</td>
+      <td class="who2"><b>${esc(r.name)}</b><span>@${esc(r.username)}${r.display ? " · " + esc(r.display) : ""}</span></td>
+      <td class="txt">${esc(r.text)}</td>
+      <td><span class="chip ${cls[r.status]}" style="${r.status === "bad" ? "background:var(--bad-weak);color:var(--bad)" : ""}">${r.note ? esc(r.note) : label[r.status]}</span></td></tr>`).join("");
+  const msgs = d.problems.map(t => `<div class="msg bad">✕ ${esc(t)}</div>`).join("")
+    + (!d.problems.length && d.count ? `<div class="msg ok">✓ ${d.count}명에게 보낼 준비가 됐습니다</div>` : "")
+    + (!d.count ? `<div class="msg info">보낼 사람이 없습니다(모두 이미 보냄).</div>` : "");
+  $("#content").innerHTML = `
+    <div class="card" style="overflow:auto"><table class="dmtable"><tr><th></th><th>받는 분</th><th>문구</th><th>상태</th></tr>${rows}</table></div>
+    <div class="panel">
+      <div class="box"><h3>보낼 사람</h3>
+        <div class="num">${d.count}<small> 명</small></div>
+        <div class="hint">예상 비용 약 $${d.cost.toFixed(2)} · DM 1통 $0.015 · 보낸 기록이 있는 사람은 건너뜁니다</div>
+        ${msgs}
+      </div>
+      <div class="box"><h3>목록 파일</h3><div class="hint" style="word-break:break-all">${esc(d.path)}</div></div>
+      <div class="actions">
+        <button class="primary" id="dmSend" ${d.problems.length || !d.count ? "disabled" : ""}>${d.count}명에게 DM 보내기</button>
+        <div class="row"><button class="ghost" id="dmEdit">목록 고치기(메모장)</button>${pick}<button class="ghost" id="dmReload">새로 보기</button></div>
+      </div>
+    </div>`;
+  $("#dmPick").onclick = pickDM;
+  $("#dmEdit").onclick = () => { api("/api/dm-open", {}); toast("메모장에서 고치고 저장한 뒤 '새로 보기'를 누르세요"); };
+  $("#dmReload").onclick = loadDM;
+  $("#dmSend").onclick = confirmDM;
+}
+async function pickDM() { toast("파일 고르는 창이 떴습니다"); state.dm = await api("/api/dm-pick", {}); renderDM(); }
+function confirmDM() {
+  const d = state.dm;
+  modal(`<h2>${d.count}명에게 DM을 보낼까요?</h2>
+    <div class="hint">누르는 즉시 실제로 보냅니다. 한 명씩 3초 간격으로 보냅니다.</div>
+    <div class="sum"><div><span>보내는 계정</span><span>${ACCOUNTS.x}</span></div><div><span>받는 분</span><span>${d.count}명</span></div>
+      <div><span>비용</span><span>약 $${d.cost.toFixed(2)}</span></div></div>
+    <div class="btns"><button class="cancel" id="mNo">취소</button><button class="go" id="mGo">보내기</button></div>`);
+  $("#mNo").onclick = closeModal;
+  $("#mGo").onclick = async () => {
+    const r = await api("/api/dm-send", { code: d.code });
+    if (r.ok) return watchJob("DM 보내는 중");
+    modal(`<h2>보내지 않았습니다</h2><div class="msg bad">${esc(r.error)}</div><div class="btns" style="margin-top:16px"><button class="cancel" id="mNo">닫기</button></div>`);
+    $("#mNo").onclick = () => { closeModal(); loadDM(); };
+  };
+}
+$("#dmNav").onclick = () => { setMode("dm"); loadDM(); };
 
 $("#seg").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;

@@ -79,52 +79,72 @@ def confirm_code(rows: list[dict]) -> str:
     return h.hexdigest()[:6].upper()
 
 
-def preview(path: str, force: bool = False, log=print) -> tuple[list[dict], str, list[str]]:
-    """목록을 읽고 아이디를 X에서 확인해 보여 준다. (보낼 줄, 확인 코드, 막는 문제)"""
+_USER_CACHE: dict[str, dict] = {}  # 앱을 켜 둔 동안 아이디 조회를 다시 하지 않는다(조회도 유료)
+
+
+def check(path: str, force: bool = False) -> dict:
+    """목록을 읽고 아이디를 X에서 확인한다. rows: 줄마다 상태(send/skip/bad)."""
     rows = load_list(path)
     problems: list[str] = []
     scopes = x_api.granted_scopes()
     if scopes is not None and not {"dm.write", "dm.read"} <= scopes:
         problems.append("지금 X 로그인에 DM 권한이 없습니다. `snspost x login` 으로 다시 승인해 주세요.")
-    users = x_api.lookup_users([r["username"] for r in rows if r["username"]])
+    need = [r["username"] for r in rows if r["username"] and r["username"].lower() not in _USER_CACHE]
+    if need:
+        _USER_CACHE.update(x_api.lookup_users(need))
+    out: list[dict] = []
+    send: list[dict] = []
+    queued: set[str] = set()
+    for r in rows:
+        u = _USER_CACHE.get(r["username"].lower()) if r["username"] else None
+        status, note = "send", ""
+        if not r["username"]:
+            status, note = "bad", "X 아이디 없음"
+        elif not u:
+            status, note = "bad", "X 아이디를 찾지 못함"
+        elif not r["text"]:
+            status, note = "bad", "문구 없음"
+        elif len(r["text"]) > x_api.DM_MAX_CHARS:
+            status, note = "bad", "문구가 너무 김"
+        elif u["id"] in queued:
+            status, note = "skip", "목록에 같은 계정이 또 있음"
+        elif already_sent(u["id"]) and not force:
+            status, note = "skip", "이미 보냄"
+        item = {**r, "display": u["name"] if u else "", "status": status, "note": note}
+        if u:
+            item.update(user_id=u["id"], username=u["username"])
+        out.append(item)
+        if status == "bad":
+            problems.append(f"{r['name']}: {note}")
+        elif status == "send":
+            send.append(item)
+            queued.add(u["id"])
+    return {"rows": out, "send": send, "code": confirm_code(send), "problems": problems,
+            "cost": round(len(send) * 0.015, 3)}
+
+
+def preview(path: str, force: bool = False, log=print) -> tuple[list[dict], str, list[str]]:
+    """명령줄용 미리보기. (보낼 줄, 확인 코드, 막는 문제)"""
+    c = check(path, force)
     log("=" * 60)
     log(f"[X DM] 미리보기 — 아직 보내지 않았습니다  (목록: {path})")
     log("-" * 60)
-    send: list[dict] = []
-    queued: set[str] = set()
-    for i, r in enumerate(rows, 1):
-        u = users.get(r["username"].lower())
-        mark = ""
-        if not r["username"]:
-            mark = "X 아이디 없음"
-        elif not u:
-            mark = "X 아이디를 찾지 못함"
-        elif not r["text"]:
-            mark = "X 문구 없음"
-        elif len(r["text"]) > x_api.DM_MAX_CHARS:
-            mark = "X 문구가 너무 김"
-        elif u["id"] in queued:
-            mark = "- 목록에 같은 계정이 또 있음(건너뜀)"
-        elif already_sent(u["id"]) and not force:
-            mark = "- 이미 보냄(건너뜀, 다시 보내려면 --force)"
-        shown = f"@{u['username']} ({u['name']})" if u else f"@{r['username']}"
-        log(f"{i:>2}. {r['name']}  →  {shown}" + (f"   [{mark}]" if mark else ""))
+    for i, r in enumerate(c["rows"], 1):
+        shown = f"@{r['username']} ({r['display']})" if r["display"] else f"@{r['username']}"
+        mark = {"bad": "X ", "skip": "- "}.get(r["status"], "") + r["note"]
+        if r["note"] == "이미 보냄":
+            mark += "(건너뜀, 다시 보내려면 --force)"
+        log(f"{i:>2}. {r['name']}  →  {shown}" + (f"   [{mark}]" if r["note"] else ""))
         log(f"    {r['text']}")
-        if mark.startswith("X"):
-            problems.append(f"{r['name']}: {mark[2:]}")
-        elif not mark:
-            send.append({**r, "user_id": u["id"], "username": u["username"]})
-            queued.add(u["id"])
     log("-" * 60)
-    log(f"보낼 사람: {len(send)}명, 예상 비용 약 ${len(send) * 0.015:.3f} (DM 1통 $0.015)")
-    code = confirm_code(send)
-    for p in problems:
+    log(f"보낼 사람: {len(c['send'])}명, 예상 비용 약 ${c['cost']:.3f} (DM 1통 $0.015)")
+    for p in c["problems"]:
         log(f"X {p}")
-    if not problems and send:
-        log(f"확인 코드: {code}")
-        log(f'보내려면: snspost dm "{path}"' + (" --force" if force else "") + f" --confirm {code}")
+    if not c["problems"] and c["send"]:
+        log(f"확인 코드: {c['code']}")
+        log(f'보내려면: snspost dm "{path}"' + (" --force" if force else "") + f" --confirm {c['code']}")
     log("=" * 60)
-    return send, code, problems
+    return c["send"], c["code"], c["problems"]
 
 
 def send_all(rows: list[dict], gap: float = 3.0, force: bool = False, log=print) -> tuple[int, list[str]]:
