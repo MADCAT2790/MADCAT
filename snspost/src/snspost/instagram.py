@@ -35,8 +35,8 @@ def _any_text(*words: str) -> re.Pattern:
 
 
 def launch(p, browser: str = "auto", headless: bool = False):
-    """snspost 전용 프로필로 브라우저를 연다. auto: 엣지 → 웨일 순서.
-    (웨일은 Playwright 제어 연결을 받지 않고 바로 꺼지는 경우가 있어 엣지를 먼저 쓴다)
+    """snspost 전용 프로필로 브라우저를 연다. auto: 웨일 → (실패 시) 엣지.
+    웨일은 Playwright가 직접 띄우면 바로 꺼져서, 웨일을 따로 띄운 뒤 디버그 포트로 붙는다.
     브라우저마다 프로필 폴더를 따로 둔다."""
     def _kwargs(name):
         d = PROFILE_DIR.with_name(f"{PROFILE_DIR.name}-{name}")
@@ -44,24 +44,72 @@ def launch(p, browser: str = "auto", headless: bool = False):
         return dict(user_data_dir=str(d), headless=headless, viewport={"width": 1280, "height": 900}, locale="ko-KR")
 
     errors = []
+    if browser in ("auto", "whale"):
+        for exe in WHALE_CANDIDATES:
+            if Path(exe).is_file():
+                try:
+                    return _launch_cdp(p, exe, Path(_kwargs("whale")["user_data_dir"]))
+                except Exception as e:
+                    errors.append(f"웨일: {str(e).splitlines()[0]}")
+                break
     if browser in ("auto", "edge"):
         try:
             return p.chromium.launch_persistent_context(channel="msedge", **_kwargs("edge"))
         except Exception as e:
             errors.append(f"엣지: {str(e).splitlines()[0]}")
-    if browser in ("auto", "whale"):
-        for exe in WHALE_CANDIDATES:
-            if Path(exe).is_file():
-                try:
-                    return p.chromium.launch_persistent_context(executable_path=exe, **_kwargs("whale"))
-                except Exception as e:
-                    errors.append(f"웨일: {str(e).splitlines()[0]}")
-                break
     if browser not in ("auto", "edge", "whale"):
         if Path(browser).is_file():
             return p.chromium.launch_persistent_context(executable_path=browser, **_kwargs("custom"))
         raise RuntimeError(f"알 수 없는 브라우저: {browser}")
     raise RuntimeError("브라우저를 열지 못했습니다. " + " / ".join(errors))
+
+
+class _CdpContext:
+    """웨일을 직접 띄우고 디버그 포트로 붙은 연결. close() 하면 웨일 창도 끈다."""
+
+    def __init__(self, browser, proc):
+        self._browser, self._proc = browser, proc
+        self._ctx = browser.contexts[0] if browser.contexts else browser.new_context()
+
+    def __getattr__(self, name):
+        return getattr(self._ctx, name)
+
+    def close(self):
+        try:
+            self._browser.close()
+        finally:
+            if self._proc.poll() is None:
+                self._proc.terminate()
+                try:
+                    self._proc.wait(10)
+                except Exception:
+                    self._proc.kill()
+
+
+def _launch_cdp(p, exe: str, profile: Path):
+    import socket
+    import subprocess
+    import urllib.request
+
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    proc = subprocess.Popen([exe, f"--user-data-dir={profile}", f"--remote-debugging-port={port}",
+                             "--no-first-run", "--no-default-browser-check", "--new-window", "about:blank"])
+    end = time.time() + 30
+    while time.time() < end:
+        try:
+            urllib.request.urlopen(f"http://127.0.0.1:{port}/json/version", timeout=2).read()
+            break
+        except Exception:
+            if proc.poll() is not None:
+                raise RuntimeError("웨일이 바로 종료됐습니다(이미 열린 웨일이 같은 프로필을 쓰는지 확인).")
+            time.sleep(0.5)
+    else:
+        proc.terminate()
+        raise RuntimeError("웨일 디버그 포트에 연결하지 못했습니다.")
+    browser = p.chromium.connect_over_cdp(f"http://127.0.0.1:{port}")
+    return _CdpContext(browser, proc)
 
 
 def _page(ctx):
