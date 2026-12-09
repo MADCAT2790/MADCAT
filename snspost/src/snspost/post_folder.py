@@ -20,7 +20,8 @@ TEXT_FILES = {
 COMMON_TEXT_FILES = ["글.txt", "text.txt", "caption.txt"]
 
 # 글.txt 안에서 [X] / [인스타] 같은 머리줄로 나눠 쓴 경우도 읽는다.
-SECTION_RE = re.compile(r"^\s*\[(x|X|트위터|인스타|인스타그램|instagram|Instagram)\]\s*$")
+# 예: [X], [X @madcat009], [인스타 @madcat135], [Instagram]
+SECTION_RE = re.compile(r"^\s*\[\s*(x|X|트위터|인스타그램|인스타|instagram|Instagram)(\s[^\]]*)?\]\s*$")
 SECTION_MAP = {"x": "x", "트위터": "x", "인스타": "instagram", "인스타그램": "instagram", "instagram": "instagram"}
 
 # 게시 기록은 사진 폴더를 건드리지 않도록 사용자 폴더에 따로 둔다.

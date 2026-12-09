@@ -105,7 +105,8 @@ def preview(folder: PostFolder, extra: str = "", reply_text: str = "") -> tuple[
 def _check_confirm(folder: PostFolder, args, extra: str = "", reply_text: str = "") -> bool:
     code, problems = preview(folder, extra, reply_text)
     if problems:
-        print("문제가 있어 게시하지 않습니다.")
+        if args.confirm:
+            print("문제가 있어 게시하지 않습니다.")
         return False
     if not args.confirm:
         return False
