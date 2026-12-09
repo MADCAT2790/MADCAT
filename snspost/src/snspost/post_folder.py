@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -36,7 +37,8 @@ def read_text(path: Path) -> str:
     raw = path.read_bytes()
     for enc in ("utf-8-sig", "cp949"):
         try:
-            return raw.decode(enc).replace("\r\n", "\n").strip()
+            # 맥에서 쓴 글은 한글이 자모로 풀린(NFD) 경우가 있어 NFC 로 합친다
+            return unicodedata.normalize("NFC", raw.decode(enc).replace("\r\n", "\n")).strip()
         except UnicodeDecodeError:
             continue
     raise ValueError(f"글 파일 인코딩을 읽을 수 없습니다: {path}")

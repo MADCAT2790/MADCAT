@@ -8,12 +8,26 @@ Claude가 PC에서 이 명령을 실행하고, 사용자는 미리보기를 보�
 - 미리보기 끝에 나오는 **확인 코드**를 `--confirm` 으로 줘야 게시됩니다. 미리보기 뒤에 사진이나 글이 바뀌면 코드가 달라져서 멈춥니다.
 - 이미 올린 폴더는 다시 올리지 않습니다(`~/.snspost/게시기록.json`, 다시 올리려면 `--force`).
 - 원본 사진과 사진 폴더는 건드리지 않습니다. 줄이거나 비율을 맞춘 사진은 `~/.snspost/prepared/` 에만 만듭니다.
-- API 키·토큰은 사용자가 직접 입력하고, 윈도우 자격 증명 관리자에 저장됩니다(파일에 남지 않음).
+- API 키·토큰은 사용자가 직접 입력하고, 윈도우 자격 증명 관리자 또는 맥 키체인에 저장됩니다(파일에 남지 않음).
 
 ## 설치 (윈도우)
 ```powershell
 uv tool install "git+https://github.com/MADCAT2790/MADCAT.git@main#subdirectory=snspost"
 ```
+
+## 설치 (맥)
+터미널 앱에서 실행합니다. uv가 파이썬까지 알아서 받습니다.
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh      # uv 설치(이미 있으면 생략), 끝나면 터미널을 새로 엽니다
+uv tool install "git+https://github.com/MADCAT2790/MADCAT.git@main#subdirectory=snspost"
+```
+- 웨일: `/Applications` 또는 `~/Applications` 의 웨일 앱을 자동으로 찾습니다. 다른 곳에 있으면 `export SNSPOST_WHALE="/경로/Naver Whale.app/Contents/MacOS/Naver Whale"`.
+- 웨일을 한 번도 안 켰다면 먼저 직접 한 번 실행해 둡니다(맥 보안 확인 창 때문).
+- 키·토큰은 맥 키체인에 저장됩니다. 처음 저장·읽을 때 "키체인 접근 허용" 창이 뜨면 **항상 허용**을 누릅니다.
+- 키 붙여 넣기는 Cmd+V. 화면에는 보이지 않습니다.
+- 윈도우 PC의 로그인·토큰은 맥으로 옮겨지지 않습니다. 맥에서 `snspost x setup` → `snspost x login`, `snspost ig login` 을 한 번씩 다시 합니다.
+- 인스타 API 방식의 cloudflared는 `brew install cloudflared`.
+- 폴더 경로는 Finder에서 폴더를 터미널 창으로 끌어다 놓으면 들어갑니다. 글.txt는 텍스트 편집기에서 **포맷 → 일반 텍스트로 만들기** 후 저장합니다(.rtf 는 못 읽음).
 
 ## 게시물 폴더 형식
 - 사진: jpg, jpeg, png, webp. 파일 이름 순서(01, 02 …)대로 올라갑니다.
@@ -54,7 +68,7 @@ snspost ig "C:\...\폴더" --via api --fit pad --confirm 1A2B3C
 - 토큰은 60일짜리입니다. `snspost ig refresh` 로 연장합니다.
 
 ## 인스타그램 (예비: 브라우저 방식)
-API가 안 될 때 씁니다. snspost 전용 브라우저 프로필(웨일, 없으면 엣지)로 인스타 웹을 조작합니다.
+API가 안 될 때 씁니다. snspost 전용 브라우저 프로필(기본 웨일, `--browser edge` 로 엣지)로 인스타 웹을 조작합니다.
 ```powershell
 snspost ig login                                  # 뜬 창에서 사용자가 직접 로그인
 snspost ig "C:\...\폴더" --via browser --manual --confirm 1A2B3C   # 공유 직전까지만 채움

@@ -16,6 +16,7 @@ import re
 import secrets as pysecrets
 import shutil
 import subprocess
+import sys
 import threading
 import time
 from functools import partial
@@ -115,7 +116,8 @@ class TempPublicHost:
             return self
         exe = shutil.which("cloudflared")
         if not exe:
-            raise RuntimeError("cloudflared 가 없습니다. 설치: winget install --id Cloudflare.cloudflared "
+            how = "brew install cloudflared" if sys.platform == "darwin" else "winget install --id Cloudflare.cloudflared"
+            raise RuntimeError(f"cloudflared 가 없습니다. 설치: {how} "
                                "(또는 --image-base-url 로 직접 올린 사진 주소를 주세요)")
         token = pysecrets.token_urlsafe(16)
         serve_root = self.directory.parent / f".serve-{token}"

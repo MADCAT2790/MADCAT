@@ -134,11 +134,11 @@ def cmd_x(args) -> int:
     _XARGS = args
     if args.target == "setup":
         print("X 콘솔 > Keys and tokens > 'OAuth 2.0 키'의 Client ID와 Client Secret을 붙여 넣어 주세요.")
-        print("화면에는 보이지 않습니다. 붙여 넣기는 마우스 오른쪽 클릭으로 해 주세요.")
+        print("화면에는 보이지 않습니다. " + ("붙여 넣기는 Cmd+V 로 해 주세요." if sys.platform == "darwin" else "붙여 넣기는 마우스 오른쪽 클릭으로 해 주세요."))
         for k in x_api.KEYS:
             v = getpass.getpass(f"{x_api.KEY_LABELS[k]}: ").strip()
             if any(ord(c) < 32 for c in v):
-                print("붙여넣기가 제대로 안 됐습니다(Ctrl+V 대신 마우스 오른쪽 클릭으로 붙여 넣어 주세요).")
+                print("붙여넣기가 제대로 안 됐습니다" + ("(Cmd+V 로 다시 붙여 넣어 주세요)." if sys.platform == "darwin" else "(Ctrl+V 대신 마우스 오른쪽 클릭으로 붙여 넣어 주세요)."))
                 return 1
             if not v:
                 if k == "client_id":

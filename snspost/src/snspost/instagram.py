@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import random
 import re
+import sys
 import time
 from pathlib import Path
 
@@ -19,11 +20,15 @@ MAX_IMAGES = 20          # 인스타 캐러셀 최대 장수(앱 기준 20장, �
 MAX_CAPTION = 2200
 MAX_HASHTAGS = 30
 
+IS_MAC = sys.platform == "darwin"
+
 WHALE_CANDIDATES = [
     r"C:\Program Files\Naver\Naver Whale\Application\whale.exe",
     r"C:\Program Files (x86)\Naver\Naver Whale\Application\whale.exe",
     os.path.expandvars(r"%LOCALAPPDATA%\Naver\Naver Whale\Application\whale.exe"),
 ]
+# 맥: /Applications 또는 ~/Applications 의 웨일 앱(설치 경로·이름이 달라도 찾도록 *Whale*.app 을 훑는다)
+MAC_APP_DIRS = [Path("/Applications"), Path.home() / "Applications"]
 
 
 def _pause(a: float = 0.8, b: float = 1.8) -> None:
@@ -50,9 +55,10 @@ def launch(p, browser: str = "auto", headless: bool = False):
             try:
                 return p.chromium.launch_persistent_context(executable_path=exe, **_kwargs("whale"))
             except Exception as e:
-                errors.append(f"웨일: {str(e).splitlines()[0]} (snspost 웨일 창이 이미 열려 있으면 닫고 다시 해 주세요)")
+                errors.append(f"웨일: {str(e).splitlines()[0]} (snspost 웨일 창이 이미 열려 있으면 닫고 다시 해 주세요)"
+                              + (" 맥에서 '손상되었거나 확인할 수 없는 개발자' 경고가 나오면 웨일을 한 번 직접 실행해 주세요." if IS_MAC else ""))
         else:
-            errors.append("웨일: 실행 파일을 찾지 못함")
+            errors.append("웨일: 실행 파일을 찾지 못함" + (" (맥은 /Applications 에 웨일을 설치하거나 SNSPOST_WHALE 에 실행 파일 경로를 넣어 주세요)" if IS_MAC else ""))
     if browser == "edge":
         try:
             return p.chromium.launch_persistent_context(channel="msedge", **_kwargs("edge"))
@@ -66,7 +72,9 @@ def launch(p, browser: str = "auto", headless: bool = False):
 
 
 def _whale_exe() -> str | None:
-    """Application\\<버전>\\whale.exe 중 가장 높은 버전."""
+    """윈도우: Application\\<버전>\\whale.exe 중 가장 높은 버전. 맥: Whale.app 실행 파일."""
+    if IS_MAC:
+        return _whale_exe_mac()
     for launcher in WHALE_CANDIDATES:
         app = Path(launcher).parent
         if not app.is_dir():
@@ -78,6 +86,30 @@ def _whale_exe() -> str | None:
                 found.append((tuple(int(x) for x in d.name.split(".")), str(exe)))
         if found:
             return max(found)[1]
+    return None
+
+
+def _whale_exe_mac() -> str | None:
+    """맥: Whale.app 안의 실행 파일(Info.plist 의 CFBundleExecutable). 맥은 런처 문제가 없어 바로 쓴다."""
+    import plistlib
+
+    override = os.environ.get("SNSPOST_WHALE")
+    if override and Path(override).is_file():
+        return override
+    apps = []
+    for base in MAC_APP_DIRS:
+        if base.is_dir():
+            apps += sorted(a for a in base.glob("*.app") if "whale" in a.name.lower())
+    for app in apps:
+        try:
+            with open(app / "Contents" / "Info.plist", "rb") as f:
+                name = plistlib.load(f).get("CFBundleExecutable")
+        except Exception:
+            name = None
+        for cand in ([name] if name else []) + ["Naver Whale", "Whale"]:
+            exe = app / "Contents" / "MacOS" / cand
+            if exe.is_file():
+                return str(exe)
     return None
 
 
