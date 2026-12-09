@@ -26,6 +26,7 @@ from .post_folder import PostFolder
 
 HOME = Path(os.environ.get("SNSPOST_HOME", Path.home() / ".snspost"))
 SETTINGS = HOME / "gui.json"
+DEFAULT_ROOT = Path(r"H:\사진 및 영상\SNS 업로드")  # 대준님 결정(2026-12-09): 게시물 폴더는 여기에 행사별로
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
 NAMES = {"x": "X", "instagram": "인스타"}
 
@@ -60,7 +61,9 @@ class State:
     @property
     def root(self) -> Path | None:
         r = self.settings.get("root")
-        return Path(r) if r and Path(r).is_dir() else None
+        if r and Path(r).is_dir():
+            return Path(r)
+        return DEFAULT_ROOT if DEFAULT_ROOT.is_dir() else None
 
     def allowed(self, path: Path) -> bool:
         path = path.resolve()
@@ -82,16 +85,27 @@ def list_posts() -> dict:
     root = STATE.root
     if not root:
         return {"root": None, "posts": []}
-    folders = [p for p in sorted(root.iterdir()) if p.is_dir() and _is_post_folder(p)]
+    # 상위 폴더 바로 아래 게시물, 또는 행사 폴더 한 단계 더 아래 게시물까지 보여 준다
+    found: list[tuple[str, Path]] = []
     if _is_post_folder(root):
-        folders.insert(0, root)
+        found.append(("", root))
+    for d in sorted(root.iterdir()):
+        if not d.is_dir():
+            continue
+        if _is_post_folder(d):
+            found.append(("", d))
+        else:
+            for sub in sorted(d.iterdir()):
+                if sub.is_dir() and _is_post_folder(sub):
+                    found.append((d.name, sub))
+    found.sort(key=lambda gp: (gp[0] != "", gp[0], gp[1].name))
     posts = []
-    for p in folders:
+    for group, p in found:
         posted = {}
         for plat in ("x", "instagram"):
             posted[plat] = bool(PostFolder(path=p.resolve(), platform=plat).already_posted())
         n = sum(1 for f in p.iterdir() if f.suffix.lower() in IMAGE_EXTS)
-        posts.append({"name": p.name, "path": str(p), "images": n, "posted": posted})
+        posts.append({"name": p.name, "group": group, "path": str(p), "images": n, "posted": posted})
     return {"root": str(root), "posts": posts}
 
 

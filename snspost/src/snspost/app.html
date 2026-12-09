@@ -27,6 +27,7 @@
   .root .path { flex: 1; min-width: 0; color: var(--sub); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
   .linkbtn { border: 0; background: none; color: var(--accent); font-weight: 600; padding: 2px 4px; font-size: 13px; }
   .list { flex: 1; overflow: auto; padding: 4px 10px 16px; }
+  .grp { padding: 14px 12px 6px; font-size: 12px; font-weight: 700; color: var(--faint); letter-spacing: .2px; }
   .item { padding: 12px 12px; border-radius: 10px; cursor: pointer; display: grid; gap: 6px; border: 1px solid transparent; }
   .item:hover { background: #f3f5f8; }
   .item.sel { background: var(--accent-weak); border-color: #cfdcfb; }
@@ -189,14 +190,18 @@ async function loadPosts() {
   renderList();
 }
 function renderList() {
-  $("#list").innerHTML = state.posts.map((p, i) => `
+  let last = null;
+  $("#list").innerHTML = state.posts.map((p, i) => {
+    const head = p.group && p.group !== last ? `<div class="grp">${esc(p.group)}</div>` : "";
+    last = p.group;
+    return head + `
     <div class="item ${state.sel === p.path ? "sel" : ""}" data-i="${i}">
       <div class="nm">${esc(p.name)}</div>
       <div class="meta">사진 ${p.images}장
         <span class="chip ${p.posted.x ? "done" : ""}">X ${p.posted.x ? "올림" : "대기"}</span>
         <span class="chip ${p.posted.instagram ? "done" : ""}">인스타 ${p.posted.instagram ? "올림" : "대기"}</span>
       </div>
-    </div>`).join("") || `<div class="empty" style="padding:40px 10px">게시물 폴더가 없습니다.<br>위의 "변경"으로 폴더를 골라 주세요.</div>`;
+    </div>`; }).join("") || `<div class="empty" style="padding:40px 10px">게시물 폴더가 없습니다.<br>위의 "변경"으로 폴더를 골라 주세요.</div>`;
   document.querySelectorAll(".item").forEach(el => el.onclick = () => { state.sel = state.posts[el.dataset.i].path; state.slide = 0; renderList(); loadDetail(); });
 }
 
