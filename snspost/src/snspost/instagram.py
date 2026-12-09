@@ -53,6 +53,8 @@ def launch(p, browser: str = "auto", headless: bool = False):
                     errors.append(f"웨일: {str(e).splitlines()[0]}")
                 break
     if browser in ("auto", "edge"):
+        if errors:
+            print("! 웨일을 열지 못해 엣지로 엽니다: " + " / ".join(errors))
         try:
             return p.chromium.launch_persistent_context(channel="msedge", **_kwargs("edge"))
         except Exception as e:
