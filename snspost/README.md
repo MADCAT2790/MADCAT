@@ -1,14 +1,14 @@
 # snspost
 
 PC에 있는 게시물 폴더(사진 01, 02… + 글.txt)를 X(트위터)·인스타그램에 올리는 명령줄 도구입니다.
-Claude가 PC에서 이 명령을 실행하고, 대준님은 미리보기를 보고 확인만 합니다.
+Claude가 PC에서 이 명령을 실행하고, 사용자는 미리보기를 보고 확인만 합니다.
 
 ## 안전장치
 - 폴더만 주면 **미리보기만** 합니다. 게시하지 않습니다.
 - 미리보기 끝에 나오는 **확인 코드**를 `--confirm` 으로 줘야 게시됩니다. 미리보기 뒤에 사진이나 글이 바뀌면 코드가 달라져서 멈춥니다.
 - 이미 올린 폴더는 다시 올리지 않습니다(`~/.snspost/게시기록.json`, 다시 올리려면 `--force`).
 - 원본 사진과 사진 폴더는 건드리지 않습니다. 줄이거나 비율을 맞춘 사진은 `~/.snspost/prepared/` 에만 만듭니다.
-- API 키·토큰은 대준님이 직접 입력하고, 윈도우 자격 증명 관리자에 저장됩니다(파일에 남지 않음).
+- API 키·토큰은 사용자가 직접 입력하고, 윈도우 자격 증명 관리자에 저장됩니다(파일에 남지 않음).
 
 ## 설치 (윈도우)
 ```powershell
@@ -26,8 +26,8 @@ uv tool install "git+https://github.com/MADCAT2790/MADCAT.git@main#subdirectory=
 4. `snspost x setup` → 4개 값을 붙여 넣기, `snspost x check` 로 계정 확인.
 
 ```powershell
-snspost x "C:\...\1_서마_잔느 얼터"                  # 미리보기 + 확인 코드
-snspost x "C:\...\1_서마_잔느 얼터" --confirm 1A2B3C  # 게시
+snspost x "C:\...\게시물폴더"                  # 미리보기 + 확인 코드
+snspost x "C:\...\게시물폴더" --confirm 1A2B3C  # 게시
 ```
 한 게시물에 사진 4장까지라서, 5장 이상이면 4장씩 나눠 답글로 이어 올립니다(`--reply-text` 로 답글 글 지정). 5MB 넘는 사진은 올릴 때만 줄입니다.
 
@@ -49,7 +49,7 @@ snspost ig "C:\...\폴더" --via api --fit pad --confirm 1A2B3C
 ## 인스타그램 (예비: 브라우저 방식)
 API가 안 될 때 씁니다. snspost 전용 브라우저 프로필(웨일, 없으면 엣지)로 인스타 웹을 조작합니다.
 ```powershell
-snspost ig login                                  # 뜬 창에서 대준님이 직접 로그인
+snspost ig login                                  # 뜬 창에서 사용자가 직접 로그인
 snspost ig "C:\...\폴더" --via browser --manual --confirm 1A2B3C   # 공유 직전까지만 채움
 ```
 `--manual` 을 빼면 공유까지 누릅니다. 인스타 화면이 바뀌면 동작하지 않을 수 있고, 자동화로 계정이 제한될 위험이 있습니다.

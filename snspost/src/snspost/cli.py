@@ -1,14 +1,14 @@
 """snspost: 게시물 폴더를 미리보기 → 확인 코드 → 게시.
 
-  snspost x setup                 X API 키 4개 입력(대준님이 직접, 화면에 안 보임)
+  snspost x setup                 X API 키 4개 입력(사용자가 직접, 화면에 안 보임)
   snspost x check                 키가 맞는지 계정 이름 확인
   snspost x <폴더>                 미리보기만(게시 안 함) + 확인 코드 출력
   snspost x <폴더> --confirm 코드   미리보기와 내용이 같을 때만 게시
 
-  snspost ig setup                인스타 API 토큰 입력(대준님이 직접, 화면에 안 보임)
+  snspost ig setup                인스타 API 토큰 입력(사용자가 직접, 화면에 안 보임)
   snspost ig check                토큰이 맞는지 계정 이름·게시 한도 확인
   snspost ig refresh              토큰 기간 연장(60일)
-  snspost ig login                (브라우저 방식) 전용 창을 띄워 대준님이 직접 로그인
+  snspost ig login                (브라우저 방식) 전용 창을 띄워 사용자가 직접 로그인
   snspost ig <폴더>                미리보기만 (올릴 사진을 ~/.snspost/prepared 에 만들어 둠)
   snspost ig <폴더> --confirm 코드  게시. 토큰이 있으면 API, 없으면 브라우저(--via 로 지정)
 

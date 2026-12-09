@@ -1,6 +1,6 @@
 """인스타그램 웹을 전용 브라우저 프로필로 조작해서 사진 + 글을 올린다.
 
-- 로그인은 `snspost ig login` 으로 뜬 창에서 대준님이 직접 한다. 이 프로필은 snspost 전용이다.
+- 로그인은 `snspost ig login` 으로 뜬 창에서 사용자가 직접 한다. 이 프로필은 snspost 전용이다.
 - 화면 문구는 한국어/영어 둘 다 찾는다. 인스타 화면이 바뀌면 여기 선택자만 고치면 된다.
 """
 
@@ -100,7 +100,7 @@ def _click_button(scope, *words: str, timeout: float = 15000) -> None:
 
 def post(images: list[Path], caption: str, browser: str = "auto", share: bool = True,
          keep_open_seconds: int = 900, log=print) -> dict:
-    """share=False 면 공유 직전 화면까지 채우고 창을 열어 둔다(대준님이 직접 공유)."""
+    """share=False 면 공유 직전 화면까지 채우고 창을 열어 둔다(사용자가 직접 공유)."""
     from playwright.sync_api import sync_playwright
 
     SHOT_DIR.mkdir(parents=True, exist_ok=True)
