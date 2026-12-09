@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 
 HOME = Path(os.environ.get("SNSPOST_HOME", Path.home() / ".snspost"))
-PROFILE_DIR = HOME / "instagram-profile"
+PROFILE_DIR = HOME / "browser-profile"   # X·인스타 공용 snspost 전용 프로필
 SHOT_DIR = HOME / "screenshots"
 MAX_IMAGES = 20          # 인스타 캐러셀 최대 장수(앱 기준 20장, 웹은 다를 수 있음)
 MAX_CAPTION = 2200

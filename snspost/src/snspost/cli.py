@@ -5,6 +5,8 @@
   snspost x check                 키가 맞는지 계정 이름 확인
   snspost x test                  회색 테스트 사진을 올리고, 확인 후 Enter 누르면 삭제
   snspost x delete --id 번호      게시물 삭제
+  snspost x browser-login         (브라우저 방식) 전용 창에서 X 직접 로그인
+  snspost x <폴더> --via browser --confirm 코드   API 대신 전용 브라우저 창으로 게시(무료)
   snspost x <폴더>                 미리보기만(게시 안 함) + 확인 코드 출력
   snspost x <폴더> --confirm 코드   미리보기와 내용이 같을 때만 게시
 
@@ -24,7 +26,7 @@ import argparse
 import getpass
 import sys
 
-from . import instagram, instagram_api, secrets, x_api
+from . import instagram, instagram_api, secrets, x_api, x_browser
 from .post_folder import PostFolder
 
 PLATFORM_NAMES = {"x": "X(트위터)", "instagram": "인스타그램"}
@@ -97,6 +99,8 @@ def preview(folder: PostFolder, extra: str = "", reply_text: str = "") -> tuple[
     if not problems:
         print(f"확인 코드: {code}")
         opts = f' --reply-text "{reply_text}"' if reply_text else ""
+        if folder.platform == "x" and getattr(_XARGS, "via", "api") == "browser":
+            opts += " --via browser"
         if folder.platform == "instagram":
             opts = f" --via {ig_via(_ARGS.via)} --fit {_ARGS.fit}" + (f" --pad-color {_ARGS.pad_color}" if _ARGS.pad_color != "white" else "")
         print(f"올리려면: snspost {'x' if folder.platform == 'x' else 'ig'} \"{folder.path}\"{opts} --confirm {code}")
@@ -122,7 +126,12 @@ def _check_confirm(folder: PostFolder, args, extra: str = "", reply_text: str = 
 
 
 # ---------------- X ----------------
+_XARGS = argparse.Namespace(via="api")
+
+
 def cmd_x(args) -> int:
+    global _XARGS
+    _XARGS = args
     if args.target == "setup":
         print("X 콘솔 > Keys and tokens > 'OAuth 2.0 키'의 Client ID와 Client Secret을 붙여 넣어 주세요.")
         print("화면에는 보이지 않습니다. 붙여 넣기는 마우스 오른쪽 클릭으로 해 주세요.")
@@ -150,6 +159,8 @@ def cmd_x(args) -> int:
         me = x_api.whoami()
         print(f"연결된 계정: @{me.get('username')} ({me.get('name')})")
         return 0
+    if args.target == "browser-login":
+        return 0 if x_browser.login(args.browser) else 1
     if args.target == "test":
         x_api.test_post()
         print("테스트 성공: 사진 업로드·게시·삭제가 모두 됩니다.")
@@ -168,9 +179,15 @@ def cmd_x(args) -> int:
         return 0
 
     folder = PostFolder.load(args.target, "x")
-    extra = f"reply:{args.reply_text}"
+    extra = f"reply:{args.reply_text}" + ("|browser" if args.via == "browser" else "")
     if not _check_confirm(folder, args, extra, args.reply_text):
         return 0 if not args.confirm else 1
+    if args.via == "browser":
+        result = x_browser.post(folder.images, folder.text, args.reply_text, browser=args.browser, share=not args.manual)
+        if result.get("shared"):
+            folder.add_record({"via": "browser", "url": result.get("url"), "screenshot": result["screenshot"]})
+            print("완료: X에 게시했습니다." + (f" {result['url']}" if result.get("url") else ""))
+        return 0
     ids: list[str] = []
     try:
         x_api.post_thread(folder.images, folder.text, args.reply_text, ids=ids)
@@ -264,6 +281,9 @@ def main(argv: list[str] | None = None) -> int:
     px = sub.add_parser("x", help="X(트위터)")
     px.add_argument("target", help="setup | login | check | test | delete | forget | 게시물 폴더")
     px.add_argument("--id", dest="post_id", help="delete 할 게시물 번호")
+    px.add_argument("--via", choices=["api", "browser"], default="api", help="api(유료, 안정) / browser(무료, 전용 창 조작)")
+    px.add_argument("--manual", action="store_true", help="(브라우저) 게시 직전까지만 채우고 게시는 직접 누름")
+    px.add_argument("--browser", default="auto", help="auto | whale | edge | 실행 파일 경로")
     px.add_argument("--redirect-uri", default=x_api.REDIRECT_URI, help="X 앱에 등록한 콜백 주소")
     px.add_argument("--confirm", help="미리보기에서 받은 확인 코드")
     px.add_argument("--force", action="store_true", help="이미 올린 폴더도 다시 올림")

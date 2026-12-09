@@ -30,6 +30,12 @@ uv tool install "git+https://github.com/MADCAT2790/MADCAT.git@main#subdirectory=
 snspost x "C:\...\게시물폴더"                  # 미리보기 + 확인 코드
 snspost x "C:\...\게시물폴더" --confirm 1A2B3C  # 게시
 ```
+API 비용 없이 올리려면 브라우저 방식을 씁니다(X 화면 변경에 약하고, 자동화로 계정 제한 위험이 있습니다).
+```powershell
+snspost x browser-login                                   # 전용 창에서 직접 로그인(최초 1회)
+snspost x "C:\...\게시물폴더" --via browser               # 미리보기
+snspost x "C:\...\게시물폴더" --via browser --confirm 코드  # 게시(--manual: 게시 버튼은 직접)
+```
 한 게시물에 사진 4장까지라서, 5장 이상이면 4장씩 나눠 답글로 이어 올립니다(`--reply-text` 로 답글 글 지정). 5MB 넘는 사진은 올릴 때만 줄입니다.
 
 ## 인스타그램 (공식 API)
