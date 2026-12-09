@@ -344,15 +344,30 @@ async function startPublish(force) {
 
 function watchJob(title) {
   modal(`<h2><span class="spinner"></span>${title}</h2><div class="hint">창을 닫지 마세요.</div><div class="log" id="jlog"></div><div class="btns" id="jbtns" style="margin-top:16px"></div>`);
+  const job = state.detail ? { path: state.detail.path, platform: state.detail.platform } : null;
+  let stopShown = false;
   const tick = async () => {
     const j = await api("/api/job");
     const el = $("#jlog"); if (el) { el.textContent = j.log.join("\n") || "준비 중…"; el.scrollTop = el.scrollHeight; }
-    if (j.running) return setTimeout(tick, 1000);
+    if (j.running) {
+      if (j.stoppable && !stopShown && j.log.some(l => l.includes("공유는 누르지 않았습니다"))) {
+        stopShown = true;
+        $("#modal .hint").textContent = "웨일 창에서 '공유하기'를 누르면 자동으로 끝납니다. 이미 올렸다면 '끝내기'를 누르세요.";
+        $("#jbtns").innerHTML = `<button class="go" id="mStop">끝내기 (웨일 창 닫기)</button>`;
+        $("#mStop").onclick = async () => { $("#mStop").disabled = true; $("#mStop").textContent = "닫는 중…"; await api("/api/job-stop", {}); };
+      }
+      return setTimeout(tick, 1000);
+    }
     const res = j.result || {};
     $("#modal h2").innerHTML = res.ok ? "✓ 완료" : "오류";
-    $("#jbtns").innerHTML = `${res.url ? `<a class="go" style="text-decoration:none;padding:10px 18px;border-radius:10px" href="${res.url}" target="_blank">게시물 보기</a>` : ""}<button class="cancel" id="mNo">닫기</button>`;
+    $("#modal .hint").textContent = "";
+    const mark = res.ask_mark && job;
+    $("#jbtns").innerHTML = `${res.url ? `<a class="go" style="text-decoration:none;padding:10px 18px;border-radius:10px" href="${res.url}" target="_blank">게시물 보기</a>` : ""}`
+      + (mark ? `<button class="go" id="mMark">직접 올렸어요 ('올림' 표시)</button>` : "") + `<button class="cancel" id="mNo">닫기</button>`;
     if (el) el.insertAdjacentHTML("beforebegin", `<div class="msg ${res.ok ? "ok" : "bad"}">${esc(res.message || "")}</div>`);
-    $("#mNo").onclick = () => { closeModal(); loadPosts(); loadDetail(); };
+    const done = () => { closeModal(); loadPosts(); loadDetail(); };
+    $("#mNo").onclick = done;
+    if (mark) $("#mMark").onclick = async () => { await api("/api/mark-posted", job); done(); };
     loadCredits();
   };
   tick();

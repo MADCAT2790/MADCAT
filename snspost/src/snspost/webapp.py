@@ -56,6 +56,7 @@ class State:
         self.settings = _load()
         self.lock = threading.Lock()
         self.job: dict = {"running": False, "log": [], "result": None}
+        self.stop = threading.Event()
         self.last_ping = time.time()
         self.closing = 0.0
 
@@ -188,7 +189,8 @@ def publish(body: dict) -> dict:
     if detail["posted"] and not body.get("force"):
         return {"ok": False, "error": "이미 올린 게시물입니다.", "already": True}
     with STATE.lock:
-        STATE.job = {"running": True, "log": [], "result": None}
+        STATE.job = {"running": True, "log": [], "result": None, "stoppable": plat == "ig" and bool(body.get("manual"))}
+        STATE.stop.clear()
     threading.Thread(target=_run, args=(plat, path, fit, reply, bool(body.get("manual"))), daemon=True).start()
     return {"ok": True}
 
@@ -208,12 +210,14 @@ def _run(plat: str, path: str, fit: str, reply: str, manual: bool) -> None:
             result = {"ok": True, "message": "X에 올렸습니다.", "url": f"https://x.com/i/status/{ids[0]}"}
         else:
             _, prepared, _ = instagram_api.prepare_images(folder.images, fit, "white")
-            r = instagram.post(prepared, folder.text, share=not manual, log=STATE.log)
+            r = instagram.post(prepared, folder.text, share=not manual, log=STATE.log, stop=STATE.stop.is_set)
             if r.get("shared"):
                 folder.add_record({"via": "browser", "screenshot": r["screenshot"]})
                 result = {"ok": True, "message": "인스타에 공유했습니다."}
+            elif STATE.stop.is_set():
+                result = {"ok": True, "message": "창을 닫고 끝냈습니다.", "ask_mark": True}
             else:
-                result = {"ok": True, "message": "공유 직전 화면을 닫았습니다. 직접 공유하셨다면 '올림' 표시는 남지 않습니다."}
+                result = {"ok": True, "message": "공유 직전 화면을 닫았습니다.", "ask_mark": True}
     except Exception as e:
         STATE.log(f"오류: {e}")
         result = {"ok": False, "message": str(e)}
@@ -347,6 +351,16 @@ class Handler(BaseHTTPRequestHandler):
             if STATE.allowed(p) and sys.platform == "win32":
                 subprocess.Popen(["explorer", str(p)])
             self._json({"ok": True})
+        elif u.path == "/api/job-stop":
+            STATE.stop.set()
+            self._json({"ok": True})
+        elif u.path == "/api/mark-posted":
+            p = Path(body["path"])
+            if not STATE.allowed(p) or body.get("platform") not in ("x", "ig"):
+                self._json({"ok": False, "error": "허용되지 않은 폴더입니다."})
+            else:
+                PostFolder.load(str(p), body["platform"]).add_record({"via": "manual"})
+                self._json({"ok": True})
         elif u.path == "/api/x-check":
             self._json(_bg(x_check))
         elif u.path == "/api/ig-login":

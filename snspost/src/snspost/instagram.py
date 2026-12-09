@@ -185,7 +185,7 @@ def _click_button(scope, *words: str, timeout: float = 15000) -> None:
 
 
 def post(images: list[Path], caption: str, browser: str = "auto", share: bool = True,
-         keep_open_seconds: int = 900, log=print) -> dict:
+         keep_open_seconds: int = 900, log=print, stop=None) -> dict:
     """share=False 면 공유 직전 화면까지 채우고 창을 열어 둔다(사용자가 직접 공유)."""
     from playwright.sync_api import sync_playwright
 
@@ -249,8 +249,19 @@ def post(images: list[Path], caption: str, browser: str = "auto", share: bool = 
             if not share:
                 log(f"  공유는 누르지 않았습니다. 창에서 확인 후 직접 '공유하기'를 눌러 주세요. ({keep_open_seconds // 60}분 뒤 창이 닫힙니다)")
                 end = time.time() + keep_open_seconds
+                shared_msg = page.get_by_text(_any_text("게시물이 공유되었습니다.", "게시물이 공유되었습니다",
+                                                        "Your post has been shared.", "Your post has been shared"))
                 while time.time() < end and ctx.pages:
-                    time.sleep(3)
+                    if stop is not None and stop():
+                        log("  '끝내기'를 눌러 창을 닫습니다.")
+                        break
+                    try:
+                        if shared_msg.count():
+                            log("  직접 공유된 것을 확인했습니다. 창을 닫습니다.")
+                            return {"shared": True, "screenshot": str(shot)}
+                    except Exception:
+                        break  # 창이 닫힘
+                    time.sleep(1)
                 return {"shared": False, "screenshot": str(shot)}
 
             log("  공유하기 누르는 중")
