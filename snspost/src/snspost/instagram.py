@@ -1,0 +1,191 @@
+"""인스타그램 웹을 전용 브라우저 프로필로 조작해서 사진 + 글을 올린다.
+
+- 로그인은 `snspost ig login` 으로 뜬 창에서 대준님이 직접 한다. 이 프로필은 snspost 전용이다.
+- 화면 문구는 한국어/영어 둘 다 찾는다. 인스타 화면이 바뀌면 여기 선택자만 고치면 된다.
+"""
+
+from __future__ import annotations
+
+import os
+import random
+import re
+import time
+from pathlib import Path
+
+HOME = Path(os.environ.get("SNSPOST_HOME", Path.home() / ".snspost"))
+PROFILE_DIR = HOME / "instagram-profile"
+SHOT_DIR = HOME / "screenshots"
+MAX_IMAGES = 20          # 인스타 캐러셀 최대 장수(앱 기준 20장, 웹은 다를 수 있음)
+MAX_CAPTION = 2200
+MAX_HASHTAGS = 30
+
+WHALE_CANDIDATES = [
+    r"C:\Program Files\Naver\Naver Whale\Application\whale.exe",
+    r"C:\Program Files (x86)\Naver\Naver Whale\Application\whale.exe",
+    os.path.expandvars(r"%LOCALAPPDATA%\Naver\Naver Whale\Application\whale.exe"),
+]
+
+
+def _pause(a: float = 0.8, b: float = 1.8) -> None:
+    time.sleep(random.uniform(a, b))
+
+
+def _any_text(*words: str) -> re.Pattern:
+    return re.compile(r"^\s*(" + "|".join(re.escape(w) for w in words) + r")\s*$", re.I)
+
+
+def launch(p, browser: str = "auto", headless: bool = False):
+    """snspost 전용 프로필로 브라우저를 연다. auto: 웨일 → 엣지 순서."""
+    PROFILE_DIR.mkdir(parents=True, exist_ok=True)
+    kwargs = dict(user_data_dir=str(PROFILE_DIR), headless=headless, viewport={"width": 1280, "height": 900}, locale="ko-KR")
+    if browser in ("auto", "whale"):
+        for exe in WHALE_CANDIDATES:
+            if Path(exe).is_file():
+                return p.chromium.launch_persistent_context(executable_path=exe, **kwargs)
+        if browser == "whale":
+            raise RuntimeError("웨일 실행 파일을 찾지 못했습니다. --browser edge 로 해 보세요.")
+    if browser in ("auto", "edge"):
+        return p.chromium.launch_persistent_context(channel="msedge", **kwargs)
+    if Path(browser).is_file():
+        return p.chromium.launch_persistent_context(executable_path=browser, **kwargs)
+    raise RuntimeError(f"알 수 없는 브라우저: {browser}")
+
+
+def _page(ctx):
+    return ctx.pages[0] if ctx.pages else ctx.new_page()
+
+
+def is_logged_in(page) -> bool:
+    page.goto("https://www.instagram.com/", wait_until="domcontentloaded")
+    _pause(3, 4)
+    if page.locator('input[name="username"]').count():
+        return False
+    return page.locator('svg[aria-label="새로운 게시물"], svg[aria-label="New post"], svg[aria-label="만들기"], svg[aria-label="Create"]').count() > 0
+
+
+def login(browser: str = "auto", wait_seconds: int = 600, log=print) -> bool:
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as p:
+        ctx = launch(p, browser)
+        page = _page(ctx)
+        if is_logged_in(page):
+            log("이미 로그인되어 있습니다.")
+            ctx.close()
+            return True
+        log("열린 창에서 인스타그램에 직접 로그인해 주세요. 로그인되면 자동으로 닫힙니다.")
+        end = time.time() + wait_seconds
+        while time.time() < end:
+            time.sleep(5)
+            try:
+                if page.locator('svg[aria-label="새로운 게시물"], svg[aria-label="New post"], svg[aria-label="만들기"], svg[aria-label="Create"]').count():
+                    log("로그인 확인됐습니다.")
+                    _pause(2, 3)
+                    ctx.close()
+                    return True
+            except Exception:
+                pass
+        log("시간 안에 로그인을 확인하지 못했습니다.")
+        ctx.close()
+        return False
+
+
+def _click_button(scope, *words: str, timeout: float = 15000) -> None:
+    pat = _any_text(*words)
+    loc = scope.get_by_role("button", name=pat)
+    if not loc.count():
+        loc = scope.locator('div[role="button"], button').filter(has_text=pat)
+    loc.first.click(timeout=timeout)
+
+
+def post(images: list[Path], caption: str, browser: str = "auto", share: bool = True,
+         keep_open_seconds: int = 900, log=print) -> dict:
+    """share=False 면 공유 직전 화면까지 채우고 창을 열어 둔다(대준님이 직접 공유)."""
+    from playwright.sync_api import sync_playwright
+
+    SHOT_DIR.mkdir(parents=True, exist_ok=True)
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    with sync_playwright() as p:
+        ctx = launch(p, browser)
+        page = _page(ctx)
+        try:
+            if not is_logged_in(page):
+                raise RuntimeError("인스타그램에 로그인되어 있지 않습니다. `snspost ig login` 을 먼저 해 주세요.")
+
+            log("  만들기 버튼 누르는 중")
+            page.locator('svg[aria-label="새로운 게시물"], svg[aria-label="New post"], svg[aria-label="만들기"], svg[aria-label="Create"]').first.click()
+            _pause()
+            # 새 화면에서는 '게시물 / 릴스 / 라이브' 하위 메뉴가 한 번 더 뜬다.
+            sub = page.locator('a, div[role="link"], div[role="button"], span').filter(has_text=_any_text("게시물", "Post"))
+            if sub.count() and not page.locator('input[type="file"]').count():
+                sub.first.click()
+                _pause()
+
+            log(f"  사진 {len(images)}장 넣는 중")
+            page.locator('input[type="file"]').first.set_input_files([str(p) for p in images])
+            _pause(3, 5)
+
+            # 기본값은 1:1로 잘리므로 '원본' 비율로 바꾼다.
+            log("  비율을 원본으로 바꾸는 중")
+            try:
+                page.locator('svg[aria-label="자르기 선택"], svg[aria-label="Select crop"], svg[aria-label="Select Crop"]').first.click(timeout=8000)
+                _pause(0.5, 1)
+                page.locator('div[role="button"], button, span').filter(has_text=_any_text("원본", "Original")).first.click(timeout=8000)
+                _pause()
+            except Exception as e:  # 비율 버튼을 못 찾아도 계속 진행하되 알린다
+                log(f"  ! 비율 버튼을 찾지 못했습니다(1:1로 잘릴 수 있음): {e.__class__.__name__}")
+
+            dialog = page.locator('div[role="dialog"]').last
+            _click_button(dialog, "다음", "Next")
+            _pause(1.5, 2.5)
+            _click_button(dialog, "다음", "Next")
+            _pause(1.5, 2.5)
+
+            log("  글 넣는 중")
+            box = page.locator(
+                'div[aria-label="문구를 입력하세요..."], div[aria-label="Write a caption..."], '
+                'div[role="textbox"][contenteditable="true"]'
+            ).first
+            box.click()
+            _pause(0.5, 1)
+            lines = caption.split("\n")
+            for i, line in enumerate(lines):
+                if line:
+                    page.keyboard.insert_text(line)
+                if i < len(lines) - 1:
+                    page.keyboard.press("Shift+Enter")
+            _pause(1, 2)
+
+            shot = SHOT_DIR / f"ig-before-share-{stamp}.png"
+            page.screenshot(path=str(shot))
+            log(f"  공유 직전 화면 저장: {shot}")
+
+            if not share:
+                log(f"  공유는 누르지 않았습니다. 창에서 확인 후 직접 '공유하기'를 눌러 주세요. ({keep_open_seconds // 60}분 뒤 창이 닫힙니다)")
+                end = time.time() + keep_open_seconds
+                while time.time() < end and ctx.pages:
+                    time.sleep(3)
+                return {"shared": False, "screenshot": str(shot)}
+
+            log("  공유하기 누르는 중")
+            _click_button(dialog, "공유하기", "Share")
+            page.get_by_text(_any_text("게시물이 공유되었습니다.", "게시물이 공유되었습니다", "Your post has been shared.", "Your post has been shared"))\
+                .first.wait_for(timeout=180000)
+            _pause(1, 2)
+            done = SHOT_DIR / f"ig-shared-{stamp}.png"
+            page.screenshot(path=str(done))
+            log("  공유 완료")
+            return {"shared": True, "screenshot": str(done)}
+        except Exception:
+            err = SHOT_DIR / f"ig-error-{stamp}.png"
+            try:
+                page.screenshot(path=str(err))
+                log(f"  ! 오류 화면 저장: {err}")
+            except Exception:
+                pass
+            raise
+        finally:
+            try:
+                ctx.close()
+            except Exception:
+                pass
