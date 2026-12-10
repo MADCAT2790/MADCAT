@@ -879,6 +879,38 @@ async fn pick_images(app: AppHandle, state: State<'_, AppState>) -> Result<Value
     Ok(stage(&state, paths))
 }
 
+fn stage_groups_impl(state: &AppState, paths: Vec<String>) -> Value {
+    let groups = newpost::split_groups(&paths);
+    let mut st = state.staged.lock().unwrap();
+    let list: Vec<Value> = groups
+        .into_iter()
+        .map(|(name, imgs)| {
+            let ims: Vec<Value> = imgs
+                .iter()
+                .filter_map(|p| folder::resolve(p).ok())
+                .map(|p| {
+                    st.insert(p.clone());
+                    json!({"path": p.to_string_lossy(), "name": folder::file_name(&p)})
+                })
+                .collect();
+            json!({"name": name, "images": ims})
+        })
+        .collect();
+    json!({"ok": true, "groups": list})
+}
+
+#[tauri::command]
+async fn stage_groups(paths: Vec<String>, state: State<'_, AppState>) -> Result<Value, ()> {
+    Ok(stage_groups_impl(&state, paths))
+}
+
+#[tauri::command]
+async fn pick_groups(app: AppHandle, state: State<'_, AppState>) -> Result<Value, ()> {
+    let picked = blocking(move || app.dialog().file().set_title("사진 폴더를 고르세요 (여러 개 가능, 폴더 하나 = 게시물 하나)").blocking_pick_folders()).await;
+    let paths: Vec<String> = picked.unwrap_or_default().into_iter().filter_map(|p| p.into_path().ok()).map(|p| p.to_string_lossy().into_owned()).collect();
+    Ok(stage_groups_impl(&state, paths))
+}
+
 #[tauri::command]
 async fn create_post(group: String, name: String, images: Vec<String>, text: String, state: State<'_, AppState>) -> Result<Value, ()> {
     let Some(root) = state.root() else { return Ok(err("게시물 폴더를 먼저 골라 주세요.")) };
@@ -1272,7 +1304,7 @@ pub fn run() {
             cosers_list, coser_save, coser_delete, new_post_info, stage_images, pick_images, create_post,
             queue_start, queue_resume, queue_cancel, caption_find, caption_ready,
             posts_add, posts_pick, post_hide, posts_unhide_all, post_rename, post_trash, photos_reorder, photos_add, photo_trash,
-            text_get, text_save, group_create, queue_get, queue_set, dm_new, dm_add
+            text_get, text_save, group_create, queue_get, queue_set, dm_new, dm_add, stage_groups, pick_groups
         ])
         .run(tauri::generate_context!())
         .expect("SNS 업로드 앱을 시작하지 못했습니다");

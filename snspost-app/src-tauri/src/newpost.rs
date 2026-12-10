@@ -73,6 +73,45 @@ pub fn expand_images(paths: &[String]) -> Vec<PathBuf> {
     out
 }
 
+/// 여러 개 한꺼번에: 놓은 것들을 게시물 단위로 나눈다.
+/// 폴더 하나 = 게시물 하나(사진이 바로 들어 있으면), 하위 폴더도 각각(2단계까지). 낱장 사진들은 한 묶음.
+pub fn split_groups(paths: &[String]) -> Vec<(String, Vec<PathBuf>)> {
+    fn walk(dir: &Path, depth: usize, out: &mut Vec<(String, Vec<PathBuf>)>) {
+        let imgs = folder::list_images(dir);
+        if !imgs.is_empty() {
+            out.push((folder::file_name(dir), imgs));
+        }
+        if depth == 0 {
+            return;
+        }
+        let mut subs: Vec<PathBuf> = fs::read_dir(dir).map(|rd| rd.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect()).unwrap_or_default();
+        subs.sort_by(|a, b| folder::natural_cmp(&folder::file_name(a), &folder::file_name(b)));
+        for s in subs {
+            walk(&s, depth - 1, out);
+        }
+    }
+    let mut out = Vec::new();
+    let mut loose = Vec::new();
+    for p in paths {
+        let p = PathBuf::from(p);
+        if p.is_dir() {
+            walk(&p, 2, &mut out);
+        } else if p.is_file() && folder::is_image(&p) {
+            loose.push(p);
+        }
+    }
+    if !loose.is_empty() {
+        loose.sort_by(|a, b| folder::natural_cmp(&folder::file_name(a), &folder::file_name(b)));
+        out.push(("낱장 사진".into(), loose));
+    }
+    let mut seen = std::collections::HashSet::new();
+    for g in out.iter_mut() {
+        g.1.retain(|p| seen.insert(p.clone()));
+    }
+    out.retain(|g| !g.1.is_empty());
+    out
+}
+
 pub fn check_name(name: &str) -> Result<String, String> {
     let n = name.trim().trim_end_matches('.').to_string();
     if n.is_empty() {

@@ -183,6 +183,18 @@
   .cstable td.muted { color: var(--faint); }
   .chip:empty { display: none; }
   .cstable td { overflow-wrap: anywhere; }
+  .bkrow { border-top: 1px solid var(--line); padding: 14px 16px; }
+  .bkrow:first-child { border-top: 0; }
+  .bkrow .hd { display: flex; gap: 8px; align-items: center; }
+  .bkrow .hd b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bkrow .strip { display: flex; gap: 4px; margin: 8px 0; overflow: hidden; }
+  .bkrow .strip img { width: 52px; height: 64px; object-fit: cover; border-radius: 6px; background: #eee; flex: none; cursor: zoom-in; }
+  .bkrow .strip .more { width: 52px; height: 64px; border-radius: 6px; background: #eef1f5; display: grid; place-items: center; font-size: 12px; color: var(--sub); flex: none; }
+  .bkrow .flds { display: grid; grid-template-columns: 1.1fr 1fr 1fr; gap: 6px; }
+  .bkrow .flds.two { grid-template-columns: 1fr 1fr; margin-top: 6px; }
+  .bkrow input, .bkrow select, .bkrow textarea { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; font: inherit; font-size: 13px; background: #fff; }
+  .bkrow textarea { min-height: 260px; margin-top: 8px; line-height: 1.5; resize: vertical; }
+  .bkrow .st { font-size: 12px; }
   .newnav { color: var(--accent); font-weight: 700; }
   .listbar { display: flex; gap: 6px; padding: 2px 16px 6px; align-items: center; }
   .listbar .linkbtn { font-size: 12px; }
@@ -247,7 +259,8 @@
   <aside class="side">
     <div class="brand">SNS 업로드</div>
     <div class="root"><div class="path" id="rootPath">폴더를 골라 주세요</div><button class="linkbtn" id="pickRoot">변경</button></div>
-    <button class="dmnav newnav" id="newNav">＋ 새 게시물 만들기</button>
+    <button class="dmnav newnav" id="bulkNav">＋ 여러 게시물 한꺼번에 만들기</button>
+    <button class="dmnav" id="newNav" style="color:var(--accent)">＋ 게시물 하나 만들기</button>
     <button class="dmnav" id="queueNav">올릴 목록</button>
     <button class="dmnav" id="dmNav">X DM 보내기 <span class="chip">글만</span></button>
     <button class="dmnav" id="coserNav">코스어 주소록 <span class="chip" id="coserCnt"></span></button>
@@ -1102,7 +1115,7 @@ function npFillFromLast() {
   if (!f.igtags) f.igtags = tags(g.last_ig);
   state.np.filledFrom = g.last_x || g.last_ig ? g.name : "";
 }
-function newGroup() {
+function newGroup(after) {
   modal(`<h2>새 행사 폴더</h2><div class="hint">지금 행사 폴더와 같은 곳에 새 폴더를 만듭니다.</div>
     <div class="form"><label>폴더 이름<input type="text" id="ngName" placeholder="예: 270115~17 원더페스티벌"></label></div>
     <div class="msg bad" id="ngErr" style="display:none"></div>
@@ -1112,9 +1125,11 @@ function newGroup() {
   $("#mGo").onclick = async () => {
     const r = await api("group_create", { name: $("#ngName").value });
     if (!r.ok) { $("#ngErr").style.display = "flex"; $("#ngErr").textContent = r.error; return; }
-    closeModal(); state.np.f.group = r.path; state.np.nameEdited = false;
+    closeModal(); toast(r.root_changed ? "행사 폴더를 만들고, 왼쪽 목록이 위 폴더 전체를 보도록 바꿨습니다" : "행사 폴더를 만들었습니다");
+    if (after) return after(r);
+    state.np.f.group = r.path; state.np.nameEdited = false;
     if (r.root_changed) await loadPosts();
-    openNewPost(); toast(r.root_changed ? "행사 폴더를 만들고, 왼쪽 목록이 위 폴더 전체를 보도록 바꿨습니다" : "행사 폴더를 만들었습니다");
+    openNewPost();
   };
 }
 function npInput(id, label, ph = "") { return `<label>${label}<input type="text" id="np_${id}" value="${esc(state.np.f[id] || "")}" placeholder="${ph}"></label>`; }
@@ -1279,7 +1294,216 @@ async function npCreate() {
     state.sel = r.path; state.slide = 0; renderList(); loadDetail();
   };
 }
+// ---------------- 여러 게시물 한꺼번에 만들기 ----------------
+state.bk = null;
+function lastFill(f, g) {
+  if (!g) return;
+  const paras = t => (t || "").split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
+  const tags = t => { const p = paras(t); const last = p[p.length - 1] || ""; return /^#/.test(last) ? last : ""; };
+  const x = paras(g.last_x);
+  if (x.length) {
+    const top = x[0].split("\n");
+    if (!f.event && top.length > 1) f.event = top[0].trim();
+    const head = top[top.length - 1];
+    if (!f.work && head.includes(" — ")) f.work = head.split(" — ")[0].trim();
+  }
+  if (!f.xtags) f.xtags = tags(g.last_x);
+  if (!f.igtags) f.igtags = tags(g.last_ig);
+}
+function bkGuess(src) {
+  const cs = state.cosers.filter(c => c.name && src.includes(c.name)).sort((a, b) => b.name.length - a.name.length);
+  const c = cs[0];
+  let ch = src.replace(/^\d{1,3}[_\s.-]+/, "");
+  if (c) ch = ch.replace(c.name, "");
+  ch = ch.replace(/^[_\s.-]+|[_\s.-]+$/g, "").replace(/_/g, " ");
+  return { coser: c ? c.id : "", charKo: src === "낱장 사진" ? "" : ch };
+}
+async function openBulk(paths) {
+  setMode("bulk");
+  $("#title").textContent = "여러 게시물 한꺼번에 만들기";
+  const info = await api("new_post_info");
+  if (!info.ok) { $("#content").innerHTML = `<div class="empty" style="grid-column:1/-1"><b>만들 수 없습니다</b>${esc(info.error || "")}</div>`; return; }
+  if (!state.cosers.length) await loadCosers();
+  if (!state.bk) {
+    const saved = npSaved();
+    state.bk = { f: { group: saved.group || "", event: saved.event || "", work: saved.work || "", xtags: "", igtags: "" }, rows: [], toQueue: true };
+  }
+  const bk = state.bk;
+  bk.groups = info.groups;
+  if (!info.groups.some(g => g.path === bk.f.group)) bk.f.group = (info.groups.slice().reverse().find(g => g.posts > 0) || info.groups[info.groups.length - 1]).path;
+  lastFill(bk.f, info.groups.find(g => g.path === bk.f.group));
+  renderBulk();
+  if (paths && paths.length) bkAdd(await api("stage_groups", { paths }));
+}
+function bkAdd(r) {
+  const gs = (r && r.groups) || [];
+  if (!gs.length) return toast("사진이 든 폴더를 찾지 못했습니다");
+  const have = new Set(state.bk.rows.flatMap(x => x.images.map(i => i.path)));
+  let n = 0;
+  gs.forEach(g => {
+    const ims = g.images.filter(i => !have.has(i.path));
+    if (!ims.length) return;
+    state.bk.rows.push({ src: g.name, images: ims, ...bkGuess(g.name), charEn: "", jp: "", kr: "", xtags: "", igtags: "", text: null, open: false, status: "" });
+    n++;
+  });
+  renderBulk(); toast(n ? `게시물 ${n}개로 나눴습니다` : "이미 넣은 사진입니다");
+}
+function bkF(row) {
+  const f = state.bk.f;
+  return { event: f.event, work: f.work, coser: row.coser, charEn: row.charEn, jp: row.jp, kr: row.kr, xtags: row.xtags || f.xtags, igtags: row.igtags || f.igtags };
+}
+function bkText(row) { return row.text !== null ? row.text : npText(bkF(row)); }
+function bkName(row, i) {
+  const g = state.bk.groups.find(g => g.path === state.bk.f.group), c = state.cosers.find(x => x.id === row.coser);
+  return [g ? g.next + i : "", c ? c.name : "", row.charKo.trim()].filter(Boolean).join("_");
+}
+function renderBulk() {
+  const bk = state.bk, f = bk.f;
+  const opt = row => `<option value="">코스어 고르기</option>${state.cosers.map(c => `<option value="${c.id}" ${c.id === row.coser ? "selected" : ""}>${esc(c.name)}${c.x ? " · @" + esc(c.x) : ""}</option>`).join("")}<option value="__new">＋ 주소록에 사람 추가…</option>`;
+  const rows = bk.rows.map((r, i) => {
+    const sec = npSections(bkText(r)), xw = sec.x !== undefined ? xWeight(sec.x) : 0;
+    const st = r.status === "ai" ? `<span class="chip">Claude 찾는 중…</span>` : r.status === "done" ? `<span class="chip done">만듦</span>` : r.status ? `<span class="chip" style="background:var(--bad-weak);color:var(--bad)">${esc(r.status)}</span>` : "";
+    return `<div class="bkrow" data-r="${i}">
+      <div class="hd"><span class="chip">${i + 1}</span><b title="${esc(r.src)}">${esc(bkName(r, i) || r.src)}</b>${st}
+        <span class="st" style="color:${xw > 280 ? "var(--bad)" : "var(--sub)"}">X ${xw}/280</span>
+        <button class="mini-btn" data-bup="${i}" ${i ? "" : "disabled"}>▲</button><button class="mini-btn" data-bdn="${i}" ${i < bk.rows.length - 1 ? "" : "disabled"}>▼</button><button class="mini-btn" data-bdel="${i}" title="이 게시물 빼기">✕</button></div>
+      <div class="strip">${r.images.slice(0, 9).map((im, j) => `<img src="${img(im.path, 140)}" data-bimg="${i}:${j}">`).join("")}${r.images.length > 9 ? `<div class="more">+${r.images.length - 9}</div>` : ""}<div class="more" style="width:auto;padding:0 10px">${r.images.length}장</div></div>
+      <div class="flds"><select data-k="coser">${opt(r)}</select><input data-k="charKo" value="${esc(r.charKo)}" placeholder="캐릭터 (한글, 폴더 이름용)"><input data-k="charEn" value="${esc(r.charEn)}" placeholder="캐릭터 (영문)"></div>
+      <div class="flds two"><input data-k="jp" value="${esc(r.jp)}" placeholder="대사 (일본어)"><input data-k="kr" value="${esc(r.kr)}" placeholder="대사 (한국어)"></div>
+      <div style="display:flex;gap:6px;margin-top:8px"><button class="mini-btn" data-bai="${i}">Claude로 대사·해시태그</button><button class="mini-btn" data-bopen="${i}">${r.open ? "글 접기" : "글 보기·고치기"}</button><button class="mini-btn" data-bph="${i}">사진 순서·빼기</button>${r.text !== null ? `<span class="hint" style="align-self:center">글을 직접 고침 · <a href="#" data-breset="${i}">칸 내용으로 다시</a></span>` : ""}</div>
+      ${r.open ? `<textarea data-btext="${i}" spellcheck="false">${esc(bkText(r))}</textarea>` : ""}
+    </div>`;
+  }).join("");
+  const ready = bk.rows.filter(r => r.status !== "done");
+  $("#content").innerHTML = `
+    <div class="card" style="overflow:auto">
+      <div style="padding:12px;display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line)">
+        <button class="go" id="bkPick" style="border-radius:8px;padding:8px 14px;font-weight:700">＋ 사진 폴더 고르기</button>
+        <span class="hint" style="align-self:center">폴더 하나가 게시물 하나가 됩니다. 폴더 여러 개나 그 위 폴더를 끌어다 놓아도 됩니다.</span>
+        <span style="flex:1"></span>${bk.rows.length ? `<button class="ghost" id="bkClear" style="flex:none;color:var(--bad)">모두 비우기</button>` : ""}
+      </div>
+      ${bk.rows.length ? rows : `<div class="empty"><b>사진 폴더들을 이 창에 끌어다 놓으세요</b>코스어·캐릭터별로 나눠 둔 폴더를 한꺼번에 놓으면 폴더마다 게시물 하나씩 만듭니다.<br>폴더 이름에 주소록 이름이 있으면 코스어를 알아서 고르고, 나머지는 캐릭터 칸에 넣습니다.<br>원본 사진은 그대로 두고 복사합니다.</div>`}
+    </div>
+    <div class="panel np">
+      <div class="box form"><h3>모든 게시물 공통</h3>
+        <label>행사 폴더<select id="bk_group">${bk.groups.map(g => `<option value="${esc(g.path)}" ${g.path === f.group ? "selected" : ""}>${esc(g.name)} (다음 번호 ${g.next})</option>`).join("")}<option value="__newgroup">＋ 새 행사 폴더 만들기…</option></select></label>
+        <label>행사 (X 첫 줄)<input type="text" id="bk_event" value="${esc(f.event)}" placeholder="예: AGF 2026"></label>
+        <label>작품 (영문)<input type="text" id="bk_work" value="${esc(f.work)}" placeholder="예: Fate/Grand Order"></label>
+        <label>X 해시태그 기본값<textarea id="bk_xtags" placeholder="#AGF2026 #FGOコスプレ">${esc(f.xtags)}</textarea></label>
+        <label>인스타 해시태그 기본값<textarea id="bk_igtags">${esc(f.igtags)}</textarea></label>
+        <div class="hint">게시물마다 Claude로 찾으면 그 게시물 해시태그로 바뀝니다.</div>
+      </div>
+      <div class="box"><h3>만들 게시물</h3><div class="num">${ready.length}<small> 개</small></div>
+        <div class="opt"><div><div class="t">만든 뒤 올릴 목록에 넣기</div><div class="d">X·인스타 둘 다 넣습니다</div></div><label class="switch"><input type="checkbox" id="bkQ" ${bk.toQueue ? "checked" : ""}><span></span></label></div></div>
+      <div class="actions">
+        <button class="ghost" id="bkAiAll" ${ready.length ? "" : "disabled"} style="width:100%;padding:10px;font-weight:700;color:var(--accent);border-color:#cfdcfb;background:var(--accent-weak)">대사 빈 게시물 모두 Claude로 채우기</button>
+        <button class="primary" id="bkGo" style="background:var(--accent);margin-top:8px" ${ready.length ? "" : "disabled"}>${ready.length}개 한꺼번에 만들기</button></div>
+    </div>`;
+  const setF = k => e => { f[k] = e.target.value; const sv = JSON.parse(localStorage.getItem("np") || "{}"); if (NP_KEEP.includes(k)) { sv[k] = f[k]; localStorage.setItem("np", JSON.stringify(sv)); } };
+  ["event", "work", "xtags", "igtags"].forEach(k => $("#bk_" + k).oninput = setF(k));
+  $("#bk_group").onchange = e => {
+    if (e.target.value === "__newgroup") { e.target.value = f.group; return newGroup(async r => { f.group = r.path; if (r.root_changed) await loadPosts(); openBulk(); }); }
+    f.group = e.target.value; setF("group")(e); lastFill(f, bk.groups.find(g => g.path === f.group)); renderBulk();
+  };
+  $("#bkQ").onchange = e => bk.toQueue = e.target.checked;
+  $("#bkPick").onclick = async () => { toast("폴더 고르는 창이 떴습니다"); bkAdd(await api("pick_groups")); };
+  if ($("#bkClear")) $("#bkClear").onclick = () => { bk.rows = []; renderBulk(); };
+  document.querySelectorAll(".bkrow").forEach(el => {
+    const r = bk.rows[+el.dataset.r];
+    el.querySelectorAll("[data-k]").forEach(inp => {
+      const k = inp.dataset.k;
+      inp.oninput = inp.onchange = () => {
+        if (k === "coser" && inp.value === "__new") { inp.value = r.coser; const before = new Set(state.cosers.map(c => c.id)); return coserForm({}, async () => { await loadCosers(); r.coser = (state.cosers.find(c => !before.has(c.id)) || {}).id || r.coser; renderBulk(); }); }
+        r[k] = inp.value;
+        const b = el.querySelector(".hd b"); b.textContent = bkName(r, +el.dataset.r) || r.src;
+        const ta = el.querySelector("textarea"); if (ta && r.text === null) ta.value = bkText(r);
+      };
+    });
+  });
+  const mv = (i, j) => { [bk.rows[i], bk.rows[j]] = [bk.rows[j], bk.rows[i]]; renderBulk(); };
+  document.querySelectorAll("[data-bup]").forEach(b => b.onclick = () => mv(+b.dataset.bup, +b.dataset.bup - 1));
+  document.querySelectorAll("[data-bdn]").forEach(b => b.onclick = () => mv(+b.dataset.bdn, +b.dataset.bdn + 1));
+  document.querySelectorAll("[data-bdel]").forEach(b => b.onclick = () => { bk.rows.splice(+b.dataset.bdel, 1); renderBulk(); });
+  document.querySelectorAll("[data-bopen]").forEach(b => b.onclick = () => { const r = bk.rows[+b.dataset.bopen]; r.open = !r.open; renderBulk(); });
+  document.querySelectorAll("[data-btext]").forEach(t => t.oninput = () => { bk.rows[+t.dataset.btext].text = t.value; });
+  document.querySelectorAll("[data-breset]").forEach(a => a.onclick = e => { e.preventDefault(); bk.rows[+a.dataset.breset].text = null; renderBulk(); });
+  document.querySelectorAll("[data-bai]").forEach(b => b.onclick = async () => { const r = bk.rows[+b.dataset.bai]; if (!r.charKo.trim() && !r.charEn.trim()) return toast("캐릭터 이름을 먼저 적어 주세요"); await bkAi(r); renderBulk(); });
+  document.querySelectorAll("[data-bph]").forEach(b => b.onclick = () => bkPhotos(bk.rows[+b.dataset.bph]));
+  document.querySelectorAll("[data-bimg]").forEach(im => im.onclick = () => { const [i, j] = im.dataset.bimg.split(":").map(Number); const r = bk.rows[i]; lb.src = r.images; lbShow(j); });
+  $("#bkAiAll").onclick = bkAiAll;
+  $("#bkGo").onclick = bkCreate;
+}
+function bkPhotos(r) {
+  const draw = () => {
+    modal(`<h2>사진 순서·빼기 <span class="hint">${r.images.length}장</span></h2>
+      <div class="phs" style="max-height:480px;overflow:auto">${r.images.map((im, i) => `<div class="ph"><img src="${img(im.path, 240)}"><span class="no">${i + 1}</span>
+        <div class="tools" style="opacity:1"><button data-pm="${i}" data-d="-1">‹</button><button data-pr="${i}">✕</button><button data-pm="${i}" data-d="1">›</button></div></div>`).join("")}</div>
+      <div class="hint" style="margin-top:8px">✕는 이 게시물에서만 빼고, 원본 사진은 그대로 둡니다.</div>
+      <div class="btns" style="margin-top:12px"><button class="go" id="mNo">다 했어요</button></div>`, 760);
+    $("#mNo").onclick = () => { closeModal(); renderBulk(); };
+    document.querySelectorAll("[data-pm]").forEach(b => b.onclick = () => { const i = +b.dataset.pm, j = i + +b.dataset.d; if (j < 0 || j >= r.images.length) return; [r.images[i], r.images[j]] = [r.images[j], r.images[i]]; draw(); });
+    document.querySelectorAll("[data-pr]").forEach(b => b.onclick = () => { r.images.splice(+b.dataset.pr, 1); draw(); });
+  };
+  draw();
+}
+async function bkAi(r) {
+  const f = state.bk.f;
+  r.status = "ai";
+  const res = await api("caption_find", { input: { work: f.work, char_ko: r.charKo, char_en: r.charEn, event: f.event, style: f.igtags, wish: "" } });
+  if (!res.ok) { r.status = "Claude 실패"; return false; }
+  const x = res.result, lines = x.lines || [];
+  const l = lines.find(l => l.confidence === "확인됨") || lines[0];
+  if (l) { r.jp = l.jp; r.kr = l.kr; }
+  if (!r.charEn && x.char_en) r.charEn = x.char_en;
+  if (x.xtags) r.xtags = x.xtags;
+  if (x.igtags) r.igtags = x.igtags;
+  r.status = l && l.confidence !== "확인됨" ? "대사 원문 확인 못 함" : "";
+  return true;
+}
+async function bkAiAll() {
+  const todo = state.bk.rows.filter(r => r.status !== "done" && !r.jp && (r.charKo.trim() || r.charEn.trim()));
+  if (!todo.length) return toast("채울 게시물이 없습니다(캐릭터 이름이 있고 대사가 빈 것만 채웁니다)");
+  let stop = false, done = 0;
+  const t0 = Date.now();
+  const show = () => { modal(`<h2><span class="spinner"></span>Claude가 대사를 찾는 중 (${done}/${todo.length})</h2><div class="hint">게시물 하나에 1분쯤 걸립니다. 지금까지 ${Math.round((Date.now() - t0) / 1000)}초.</div>
+    <div class="btns" style="margin-top:16px"><button class="cancel" id="mNo">지금 것만 끝내고 멈추기</button></div>`); $("#mNo").onclick = () => { stop = true; $("#mNo").textContent = "멈추는 중…"; }; };
+  show();
+  const timer = setInterval(() => { const h = document.querySelector("#modal .hint"); if (h) h.textContent = `게시물 하나에 1분쯤 걸립니다. 지금까지 ${Math.round((Date.now() - t0) / 1000)}초.`; }, 1000);
+  for (const r of todo) { if (stop) break; await bkAi(r); done++; if (!stop) show(); }
+  clearInterval(timer); closeModal(); renderBulk();
+  toast(`${done}개를 채웠습니다. 대사와 출처를 한 번씩 확인해 주세요`);
+}
+async function bkCreate() {
+  const bk = state.bk, g = bk.groups.find(g => g.path === bk.f.group);
+  const rows = bk.rows.filter(r => r.status !== "done");
+  const names = rows.map(r => bkName(r, bk.rows.indexOf(r) - bk.rows.filter((x, k) => k < bk.rows.indexOf(r) && x.status === "done").length));
+  const bad = rows.map((r, i) => !r.coser ? `${i + 1}번: 코스어를 골라 주세요` : !r.charKo.trim() ? `${i + 1}번: 캐릭터 이름을 적어 주세요` : xWeight(npSections(bkText(r)).x || "") > 280 ? `${i + 1}번: X 글이 280자를 넘습니다` : "").filter(Boolean);
+  if (bad.length) { modal(`<h2>먼저 채워 주세요</h2><div class="msg bad" style="white-space:pre-wrap">${esc(bad.join("\n"))}</div><div class="btns" style="margin-top:16px"><button class="go" id="mNo">확인</button></div>`); $("#mNo").onclick = closeModal; return; }
+  modal(`<h2>${rows.length}개를 만들까요?</h2><div class="hint">${esc(g ? g.name : "")} 안에 만듭니다. 사진은 복사하고 원본은 그대로 둡니다.</div>
+    <div class="qres" style="max-height:320px;overflow:auto">${rows.map((r, i) => `<div><span class="nm"><b>${esc(names[i])}</b></span><span class="hint">사진 ${r.images.length}장</span></div>`).join("")}</div>
+    ${bk.toQueue ? `<div class="hint" style="margin-top:8px">만든 뒤 올릴 목록에 넣습니다. 실제 게시는 올릴 목록에서 따로 누를 때만 합니다.</div>` : ""}
+    <div class="btns" style="margin-top:16px"><button class="cancel" id="mNo">취소</button><button class="go" id="mGo">만들기</button></div>`, 560);
+  $("#mNo").onclick = closeModal;
+  $("#mGo").onclick = async () => {
+    const made = [];
+    for (let i = 0; i < rows.length; i++) {
+      modal(`<h2><span class="spinner"></span>만드는 중 (${i + 1}/${rows.length})</h2><div class="hint">${esc(names[i])}</div>`);
+      const r = await api("create_post", { group: bk.f.group, name: names[i], images: rows[i].images.map(x => x.path), text: bkText(rows[i]) });
+      if (!r.ok) { rows[i].status = "실패: " + r.error; break; }
+      rows[i].status = "done"; made.push(r.path);
+    }
+    closeModal();
+    await loadPosts();
+    const n = bk.toQueue ? queueAddPosts(made) : 0;
+    const info = await api("new_post_info"); if (info.ok) bk.groups = info.groups;
+    bk.rows = bk.rows.filter(r => r.status !== "done");
+    toast(`${made.length}개를 만들었습니다${bk.toQueue ? ` · 올릴 목록에 ${n}건` : ""}`);
+    if (!bk.rows.length && bk.toQueue && made.length) { setMode("queue"); await queueLoad(); renderQueue(); } else renderBulk();
+  };
+}
+$("#bulkNav").onclick = () => openBulk();
 async function onDropPaths(paths) {
+  if (state.mode === "bulk" && state.bk) return bkAdd(await api("stage_groups", { paths }));
   if (state.mode === "new" && state.np) return npAdd(paths);
   if (state.mode === "queue") {
     const d = await api("posts_add", { paths });
