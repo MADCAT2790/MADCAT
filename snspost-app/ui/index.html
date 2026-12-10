@@ -451,7 +451,7 @@ document.addEventListener("keydown", e => {
   else if (e.key === "ArrowLeft") lbShow(lb.i - 1);
   else if (e.key === "ArrowRight") lbShow(lb.i + 1);
 });
-function modal(html) { $("#modal").innerHTML = html; $("#veil").classList.add("on"); }
+function modal(html, width) { $("#modal").style.width = width ? width + "px" : ""; $("#modal").innerHTML = html; $("#veil").classList.add("on"); }
 function closeModal() { $("#veil").classList.remove("on"); }
 
 function confirmPublish(force = false) {
@@ -814,10 +814,10 @@ function watchQueue() {
 }
 
 // ---------------- 새 게시물 만들기 ----------------
-const NP_KEEP = ["group", "event", "work", "xtags", "igtags"];
+const NP_KEEP = ["group", "event", "work"];
 const NP_DEFAULT = { group: "", event: "", work: "", xtags: "", igtags: "", coser: "", charKo: "", charEn: "", jp: "", kr: "" };
 state.np = null;
-function npSaved() { try { return JSON.parse(localStorage.getItem("np") || "{}"); } catch { return {}; } }
+function npSaved() { try { const v = JSON.parse(localStorage.getItem("np") || "{}"), o = {}; NP_KEEP.forEach(k => { if (v[k]) o[k] = v[k]; }); return o; } catch { return {}; } }
 function xWeight(t) {
   let n = 0;
   for (const ch of t.replace(/https?:\/\/\S+/g, "x".repeat(23))) {
@@ -896,13 +896,15 @@ function renderNewPost() {
         <label>폴더 이름<input type="text" id="npName" placeholder="자동으로 채워집니다"></label>
       </div>
       <div class="box form"><h3>글 내용</h3>
+        <button class="ghost" id="npAi" style="width:100%;padding:10px;font-weight:700;color:var(--accent);border-color:#cfdcfb;background:var(--accent-weak)">Claude로 대사·해시태그 찾기</button>
+        <div class="hint" style="margin-top:6px">캐릭터 이름을 적고 누르면 실제 대사 후보와 출처, 영문 표기, 해시태그를 찾아 줍니다(1분쯤, 구독 사용량 사용).</div>
         ${npInput("event", "행사 (X 첫 줄)", "예: AGF 2026")}
         <div class="two">${npInput("work", "작품 (영문)", "Fate/Grand Order")}${npInput("charEn", "캐릭터 (영문)", "Katsushika Hokusai")}</div>
         ${npInput("jp", "대사 (일본어)", "『』는 자동으로 붙습니다")}
         ${npInput("kr", "대사 (한국어)")}
         <label>X 해시태그<textarea id="np_xtags" placeholder="#AGF2026 #FGOコスプレ">${esc(f.xtags)}</textarea></label>
         <label>인스타 해시태그<textarea id="np_igtags" placeholder="#AGF2026 #코스프레 ...">${esc(f.igtags)}</textarea></label>
-        <div class="hint" style="margin-top:8px">행사·작품·해시태그는 다음 게시물에도 그대로 남습니다. 캐릭터 이름이 든 해시태그는 바꿔 주세요.</div>
+        <div class="hint" style="margin-top:8px">행사·작품은 다음 게시물에도 남고, 해시태그는 그 폴더의 가장 최근 게시물에서 가져옵니다. 캐릭터 이름이 든 해시태그는 바꿔 주세요.</div>
       </div>
       <div class="msg bad" id="npErr" style="display:none"></div>
       <div class="actions"><button class="primary" id="npGo" style="background:var(--accent)">폴더 만들기</button>
@@ -919,6 +921,7 @@ function renderNewPost() {
   $("#npPick").onclick = async () => { const r = await api("pick_images"); npMerge(r.images || []); };
   $("#npReset").onclick = () => { state.np = null; openNewPost(); };
   $("#npGo").onclick = npCreate;
+  $("#npAi").onclick = npAi;
   npRenderPhotos(); npUpdate(!np.edited);
   if (np.name) $("#npName").value = np.name;
 }
@@ -954,6 +957,55 @@ function npMerge(list) {
   if (add.length) toast(`사진 ${add.length}장을 넣었습니다`);
 }
 async function npAdd(paths) { const r = await api("stage_images", { paths }); if (r.none) toast("사진 파일이 없습니다"); npMerge(r.images || []); }
+async function npAi() {
+  const f = state.np.f;
+  if (!f.charKo.trim() && !f.charEn.trim()) return toast("캐릭터 이름을 먼저 적어 주세요");
+  modal(`<h2>Claude에게 물어볼까요?</h2>
+    <div class="sum"><div><span>작품</span><span>${esc(f.work || "(모름)")}</span></div><div><span>캐릭터</span><span>${esc(f.charKo || f.charEn)}</span></div></div>
+    <div class="form"><label>더 바라는 점 (비워도 됨)<input type="text" id="aiWish" placeholder="예: 귀여운 대사로, 결혼 이벤트 대사로"></label></div>
+    <div class="btns" style="margin-top:16px"><button class="cancel" id="mNo">취소</button><button class="go" id="mGo">찾기</button></div>`);
+  $("#mNo").onclick = closeModal;
+  $("#mGo").onclick = async () => {
+    const wish = $("#aiWish").value;
+    const t0 = Date.now();
+    modal(`<h2><span class="spinner"></span>Claude가 대사를 찾는 중</h2><div class="hint" id="aiT">웹에서 원문을 확인하느라 1분쯤 걸립니다.</div>`);
+    const timer = setInterval(() => { const el = $("#aiT"); if (el) el.textContent = `웹에서 원문을 확인하느라 1분쯤 걸립니다. (${Math.round((Date.now() - t0) / 1000)}초)`; }, 1000);
+    const r = await api("caption_find", { input: { work: f.work, char_ko: f.charKo, char_en: f.charEn, event: f.event, style: f.igtags, wish } });
+    clearInterval(timer);
+    if (!r.ok) { modal(`<h2>찾지 못했습니다</h2><div class="msg bad">${esc(r.error || "")}</div><div class="btns" style="margin-top:16px"><button class="cancel" id="mNo">닫기</button></div>`); $("#mNo").onclick = closeModal; return; }
+    npAiPick(r.result);
+  };
+}
+function npAiPick(res) {
+  const f = state.np.f, lines = res.lines || [];
+  const conf = c => c === "확인됨" ? `<span class="chip done">원문 확인</span>` : c === "비슷함" ? `<span class="chip" style="background:var(--warn-weak);color:var(--warn)">확인 못 함</span>` : `<span class="chip" style="background:var(--bad-weak);color:var(--bad)">지어낸 대사</span>`;
+  const ck = (id, label, val, on = true) => val ? `<label style="display:flex;gap:8px;align-items:flex-start;margin-top:8px;font-size:13px"><input type="checkbox" id="${id}" ${on ? "checked" : ""} style="margin-top:3px"><span><b>${label}</b><br><span style="white-space:pre-wrap;color:var(--sub)">${esc(val)}</span></span></label>` : "";
+  modal(`<h2>찾은 내용</h2>
+    <div class="hint">대사를 하나 고르고, 쓸 항목만 체크하세요. 출처를 눌러 원문을 꼭 한 번 확인해 주세요.</div>
+    <div class="qres" style="max-height:300px;overflow:auto">${lines.map((l, i) => `<div style="align-items:flex-start"><input type="radio" name="aiLine" value="${i}" ${i === 0 ? "checked" : ""} style="margin-top:4px">
+      <span style="flex:1;min-width:0"><b>${esc(l.jp)}</b><br>${esc(l.kr)}<br>${conf(l.confidence)} ${l.source_url ? `<a href="${esc(l.source_url)}" target="_blank" style="font-size:12px">${esc(l.source_title || "출처")}</a>` : ""}</span></div>`).join("")}
+      <div><input type="radio" name="aiLine" value="-1"><span>대사는 쓰지 않음</span></div></div>
+    ${ck("aiWork", "작품 영문", res.work_en !== f.work ? res.work_en : "", !f.work)}
+    ${ck("aiChar", "캐릭터 영문", res.char_en, !f.charEn)}
+    ${ck("aiX", "X 해시태그", res.xtags)}
+    ${ck("aiIg", "인스타 해시태그", res.igtags)}
+    ${res.note ? `<div class="msg info" style="white-space:pre-wrap;max-height:120px;overflow:auto">${esc(res.note)}</div>` : ""}
+    <div class="btns" style="margin-top:16px"><button class="cancel" id="mNo">닫기</button><button class="go" id="mGo">칸에 넣기</button></div>`, 600);
+  $("#mNo").onclick = closeModal;
+  $("#mGo").onclick = () => {
+    const i = +(document.querySelector("input[name=aiLine]:checked") || {}).value;
+    if (i >= 0 && lines[i]) { f.jp = lines[i].jp; f.kr = lines[i].kr; }
+    const on = id => $("#" + id) && $("#" + id).checked;
+    if (on("aiWork")) f.work = res.work_en;
+    if (on("aiChar")) f.charEn = res.char_en;
+    if (on("aiX")) f.xtags = res.xtags;
+    if (on("aiIg")) f.igtags = res.igtags;
+    closeModal();
+    state.np.edited = false;
+    renderNewPost();
+    toast("칸에 넣었습니다. 글을 확인해 주세요");
+  };
+}
 async function npCreate() {
   const np = state.np, name = $("#npName").value.trim();
   const errBox = t => { $("#npErr").style.display = "flex"; $("#npErr").textContent = t; };

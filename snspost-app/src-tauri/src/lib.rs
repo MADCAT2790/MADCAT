@@ -1,6 +1,7 @@
 //! SNS 업로드 앱(Tauri). 화면은 ui/index.html, 일은 여기서 한다.
 //! 예전 파이썬 앱과 같은 설정(~/.snspost/gui.json)·게시기록·로그인 정보를 그대로 쓴다.
 
+mod caption;
 mod cosers;
 mod dm;
 mod folder;
@@ -800,6 +801,21 @@ async fn create_post(group: String, name: String, images: Vec<String>, text: Str
     .await)
 }
 
+// ---------------- 문구 재료(Claude) ----------------
+#[tauri::command]
+async fn caption_find(input: Value) -> Result<Value, ()> {
+    Ok(blocking(move || match caption::find(&input) {
+        Ok(r) => json!({"ok": true, "result": r}),
+        Err(e) => err(e),
+    })
+    .await)
+}
+
+#[tauri::command]
+fn caption_ready() -> Value {
+    json!({"ok": caption::claude_exe().is_some()})
+}
+
 // ---------------- 코스어 주소록 ----------------
 #[tauri::command]
 fn cosers_list() -> Value {
@@ -915,7 +931,7 @@ pub fn run() {
             open_url, credits, x_check, x_status, x_save_client, x_login, ig_login, dm_detail, dm_pick, dm_edit,
             dm_remove, dm_open, dm_send, update_check, update_install,
             cosers_list, coser_save, coser_delete, new_post_info, stage_images, pick_images, create_post,
-            queue_start, queue_resume, queue_cancel
+            queue_start, queue_resume, queue_cancel, caption_find, caption_ready
         ])
         .run(tauri::generate_context!())
         .expect("SNS 업로드 앱을 시작하지 못했습니다");
