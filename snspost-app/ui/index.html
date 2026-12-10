@@ -120,7 +120,7 @@
   .switch span::after { content: ""; position: absolute; width: 18px; height: 18px; left: 2px; top: 2px; background: #fff; border-radius: 50%; transition: .15s; }
   .switch input:checked + span { background: var(--accent); }
   .switch input:checked + span::after { left: 20px; }
-  input[type=text], input[type=password] { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; margin-top: 6px; }
+  input[type=text], input[type=password], input[type=email] { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; margin-top: 6px; }
   .actions { display: grid; gap: 8px; }
   .row { display: flex; gap: 8px; }
   .primary { border: 0; border-radius: 10px; padding: 13px; font-weight: 700; font-size: 15px; color: #fff; background: var(--x); }
@@ -130,6 +130,15 @@
   /* 확인 창, 진행 상태 */
   .veil { position: fixed; inset: 0; background: rgba(15,20,30,.45); display: none; place-items: center; z-index: 10; }
   .veil.on { display: grid; }
+  .zoomable { cursor: zoom-in; }
+  .lb { position: fixed; inset: 0; background: rgba(0,0,0,.92); display: none; z-index: 60; align-items: center; justify-content: center; }
+  .lb.on { display: flex; }
+  .lb img { max-width: calc(100vw - 120px); max-height: calc(100vh - 70px); object-fit: contain; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+  .lbBar { position: absolute; bottom: 14px; left: 0; right: 0; text-align: center; color: #ddd; font-size: 13px; display: flex; gap: 14px; justify-content: center; }
+  .lbNav, .lbX { position: absolute; border: 0; background: rgba(255,255,255,.12); color: #fff; border-radius: 50%; width: 46px; height: 46px; font-size: 26px; cursor: pointer; }
+  .lbNav:hover, .lbX:hover { background: rgba(255,255,255,.25); }
+  .lbNav.l { left: 20px; top: 50%; } .lbNav.r { right: 20px; top: 50%; }
+  .lbX { top: 16px; right: 20px; font-size: 18px; }
   .modal { background: var(--panel); border-radius: 16px; width: 440px; max-width: calc(100vw - 40px); padding: 24px; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
   .modal h2 { margin: 0 0 6px; font-size: 18px; }
   .modal .sum { margin: 14px 0 18px; border: 1px solid var(--line); border-radius: 10px; }
@@ -162,6 +171,45 @@
   .dmtable .rm { display: block; margin-top: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--sub); border-radius: 6px; padding: 3px 8px; font-size: 12px; white-space: nowrap; }
   .dmtable .rm:hover { color: var(--bad); border-color: #f3c4c4; background: var(--bad-weak); }
   .content.dm { grid-template-columns: minmax(0, 1fr) 340px; }
+  .cs-row { display: grid; gap: 2px; padding: 9px 0; }
+  .cs-row + .cs-row { border-top: 1px solid var(--line); }
+  .cs-row .h { font-weight: 600; display: flex; gap: 8px; align-items: center; }
+  .cs-row .s { color: var(--sub); font-size: 12px; word-break: break-all; }
+  .cs-row .acts { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+  .mini-btn { border: 1px solid var(--line); background: var(--panel); border-radius: 7px; padding: 3px 9px; font-size: 12px; color: var(--text); }
+  .mini-btn:hover { background: #f3f5f8; }
+  .cstable tr { cursor: pointer; }
+  .cstable tr:hover td { background: #f7f9fc; }
+  .cstable td.muted { color: var(--faint); }
+  .chip:empty { display: none; }
+  .newnav { color: var(--accent); font-weight: 700; }
+  .qtable td { vertical-align: middle; }
+  .qtable label.ck { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; font-weight: 600; font-size: 13px; }
+  .qtable label.ck.off { color: var(--faint); cursor: default; font-weight: 400; }
+  .qtable input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent); }
+  .qres { margin-top: 10px; border: 1px solid var(--line); border-radius: 10px; }
+  .qres div { display: flex; gap: 8px; align-items: center; padding: 8px 10px; font-size: 13px; }
+  .qres div + div { border-top: 1px solid var(--line); }
+  .qres .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .drop { border: 2px dashed #cfd5de; border-radius: 12px; padding: 22px; text-align: center; color: var(--sub); background: #fafbfc; transition: .15s; }
+  .drop.over { border-color: var(--accent); background: var(--accent-weak); color: var(--accent); }
+  .drop b { display: block; color: var(--text); margin-bottom: 4px; }
+  .phs { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; margin-top: 14px; }
+  .ph { position: relative; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: #eee; aspect-ratio: 4/5; }
+  .ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .ph .no { position: absolute; left: 6px; top: 6px; background: rgba(0,0,0,.65); color: #fff; font-size: 11px; font-weight: 700; border-radius: 6px; padding: 2px 6px; }
+  .ph .tools { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; padding: 4px; background: linear-gradient(transparent, rgba(0,0,0,.55)); opacity: 0; transition: .15s; }
+  .ph:hover .tools { opacity: 1; }
+  .ph .tools button { border: 0; background: rgba(255,255,255,.9); border-radius: 6px; width: 26px; height: 24px; font-size: 13px; padding: 0; }
+  .np textarea.txt { width: 100%; min-height: 380px; border: 1px solid var(--line); border-radius: 10px; padding: 12px; font: 13px/1.55 inherit; font-family: inherit; resize: vertical; }
+  .np .form textarea, .np select { font-weight: 400; color: var(--text); }
+  .np select { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; margin-top: 6px; background: var(--panel); }
+  .np .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .np .sec { margin-top: 16px; }
+  .form input, .form textarea { font-weight: 400; color: var(--text); font-size: 14px; }
+  .form label { display: block; font-size: 12px; color: var(--sub); font-weight: 600; margin-top: 10px; }
+  .form textarea { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; margin-top: 6px; min-height: 60px; resize: vertical; }
+  .search { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; font: inherit; }
   .dmtable td.txt { width: 100%; }
   .dmtable td.who2 { min-width: 180px; }
   .dmtable td.txt.editable { cursor: text; border-radius: 6px; }
@@ -176,7 +224,10 @@
   <aside class="side">
     <div class="brand">SNS 업로드</div>
     <div class="root"><div class="path" id="rootPath">폴더를 골라 주세요</div><button class="linkbtn" id="pickRoot">변경</button></div>
+    <button class="dmnav newnav" id="newNav">＋ 새 게시물 만들기</button>
+    <button class="dmnav" id="queueNav">여러 개 차례로 올리기</button>
     <button class="dmnav" id="dmNav">X DM 보내기 <span class="chip">글만</span></button>
+    <button class="dmnav" id="coserNav">코스어 주소록 <span class="chip" id="coserCnt"></span></button>
     <div class="list" id="list"></div>
     <div class="upd" id="upd"></div>
     <div class="credit" id="credit" title="눌러서 새로 고침">
@@ -203,6 +254,8 @@
 </div>
 
 <div class="veil" id="veil"><div class="modal" id="modal"></div></div>
+<div class="lb" id="lb"><img id="lbImg"><div class="lbBar"><span id="lbName"></span><span id="lbN"></span></div>
+  <button class="lbNav l" data-d="-1">‹</button><button class="lbNav r" data-d="1">›</button><button class="lbX">✕</button></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -262,7 +315,7 @@ async function loadDetail() {
 function previewX(d) {
   const groups = [];
   d.images.forEach(im => (groups[im.group] = groups[im.group] || []).push(im));
-  const gridOf = g => `<div class="grid ${g.length <= 4 ? "g" + g.length : "gmany"}">${g.map(im => `<img src="${img(im.path, 700)}" title="${esc(im.name)}">`).join("")}</div>`;
+  const gridOf = g => `<div class="grid ${g.length <= 4 ? "g" + g.length : "gmany"}">${g.map(im => `<img src="${img(im.path, 700)}" title="${esc(im.name)}" data-i="${d.images.indexOf(im)}" class="zoomable">`).join("")}</div>`;
   let html = `<div class="card"><div class="post">
     <div class="who"><div class="avatar" style="background:#0f1419">X</div><div><div class="h">MADCAT009</div><div class="s">${ACCOUNTS.x}</div></div></div>
     <div class="caption">${tagify(d.text)}</div>${gridOf(groups[0] || [])}</div>`;
@@ -280,7 +333,7 @@ function previewIG(d) {
     <div class="post" style="padding-bottom:10px"><div class="who"><div class="avatar" style="background:linear-gradient(45deg,#f58529,#dd2a7b,#8134af)">IG</div>
       <div><div class="h">${ACCOUNTS.instagram}</div><div class="s">인스타그램</div></div></div></div>
     <div class="ig-frame" style="--ratio:${ratio}">
-      <img src="${img(cur.path, 900)}" title="${esc(cur.name)}" style="object-fit:cover">
+      <img src="${img(cur.path, 900)}" title="${esc(cur.name)}" style="object-fit:cover" data-i="${s}" class="zoomable">
       ${n > 1 ? `<span class="count">${s + 1}/${n}</span>` : ""}
       ${s > 0 ? `<button class="nav l" data-d="-1">‹</button>` : ""}
       ${s < n - 1 ? `<button class="nav r" data-d="1">›</button>` : ""}
@@ -323,6 +376,7 @@ function renderDetail() {
         ${msgs}
         ${!d.problems.length && !d.posted.length ? `<div class="msg ok">✓ 올릴 준비가 됐습니다</div>` : ""}
       </div>
+      ${coserBox(d)}
       <div class="box"><h3>설정</h3>${opts}</div>
       <div class="actions">
         <button class="primary ${isX ? "" : "ig"}" id="publish" ${d.problems.length ? "disabled" : ""}>${isX ? "X에 올리기" : (state.manual ? "인스타 공유 직전까지 채우기" : "인스타에 올리기")}</button>
@@ -332,7 +386,33 @@ function renderDetail() {
   bindDetail();
 }
 
+function coserBox(d) {
+  const cs = d.cosers || [], un = d.unknown_handles || [];
+  if (!cs.length && !un.length) return "";
+  return `<div class="box"><h3>코스어</h3>
+    ${cs.map(c => `<div class="cs-row"><div class="h">${esc(c.name)}</div>
+      <div class="s">${[c.x && "X @" + c.x, c.instagram && "인스타 @" + c.instagram].filter(Boolean).map(esc).join(" · ")}</div>
+      <div class="s">${c.email ? "✉ " + esc(c.email) : "메일 없음"}${c.memo ? " · " + esc(c.memo) : ""}</div>
+      <div class="acts">${c.email ? `<button class="mini-btn" data-copy="${esc(c.email)}">메일 복사</button>` : ""}<button class="mini-btn" data-cedit="${c.id}">${c.email ? "고치기" : "메일 넣기"}</button></div></div>`).join("")}
+    ${un.map(h => `<div class="cs-row"><div class="h">@${esc(h)} <span class="chip">주소록에 없음</span></div>
+      <div class="acts"><button class="mini-btn" data-cnew="${esc(h)}">주소록에 추가</button></div></div>`).join("")}
+  </div>`;
+}
+function bindCoserBox() {
+  document.querySelectorAll("[data-copy]").forEach(b => b.onclick = () => copyText(b.dataset.copy, "메일 주소를 복사했습니다"));
+  document.querySelectorAll("[data-cedit]").forEach(b => b.onclick = () => coserForm(state.detail.cosers.find(c => c.id === b.dataset.cedit), loadDetail));
+  document.querySelectorAll("[data-cnew]").forEach(b => b.onclick = () => {
+    const h = b.dataset.cnew, isX = state.plat === "x";
+    coserForm({ name: "", x: isX ? h : "", instagram: isX ? "" : h }, loadDetail);
+  });
+}
+async function copyText(t, msg) {
+  try { await navigator.clipboard.writeText(t); }
+  catch { const ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
+  toast(msg);
+}
 function bindDetail() {
+  bindCoserBox();
   document.querySelectorAll(".nav").forEach(b => b.onclick = () => { state.slide += +b.dataset.d; renderDetail(); });
   document.querySelectorAll(".strip img").forEach(b => b.onclick = () => { state.slide = +b.dataset.s; renderDetail(); });
   document.querySelectorAll("#fit button").forEach(b => b.onclick = () => { state.fit = b.dataset.f; loadDetail(); });
@@ -345,6 +425,32 @@ function bindDetail() {
   document.querySelectorAll(".unmark").forEach(a => a.onclick = e => { e.preventDefault(); askUnmark(); });
 }
 
+const lb = { i: 0 };
+function lbShow(i) {
+  const ims = lb.src || (state.detail && state.detail.images); if (!ims || !ims.length) return;
+  lb.i = (i + ims.length) % ims.length;
+  const im = ims[lb.i];
+  $("#lbImg").src = img(im.path, 2400);
+  $("#lbName").textContent = im.name;
+  $("#lbN").textContent = `${lb.i + 1} / ${ims.length}`;
+  $("#lb").querySelectorAll(".lbNav").forEach(b => b.style.display = ims.length > 1 ? "" : "none");
+  $("#lb").classList.add("on");
+}
+function lbClose() { $("#lb").classList.remove("on"); $("#lbImg").removeAttribute("src"); }
+document.addEventListener("click", e => {
+  const z = e.target.closest(".zoomable");
+  if (z) { lb.src = z.dataset.np !== undefined ? state.np.images : null; lbShow(+(z.dataset.np ?? z.dataset.i)); return; }
+  if (!$("#lb").classList.contains("on")) return;
+  const nav = e.target.closest(".lbNav");
+  if (nav) lbShow(lb.i + +nav.dataset.d);
+  else if (e.target.closest(".lbX") || e.target.id === "lb") lbClose();
+});
+document.addEventListener("keydown", e => {
+  if (!$("#lb").classList.contains("on")) return;
+  if (e.key === "Escape") lbClose();
+  else if (e.key === "ArrowLeft") lbShow(lb.i - 1);
+  else if (e.key === "ArrowRight") lbShow(lb.i + 1);
+});
 function modal(html) { $("#modal").innerHTML = html; $("#veil").classList.add("on"); }
 function closeModal() { $("#veil").classList.remove("on"); }
 
@@ -429,10 +535,11 @@ function watchJob(title) {
 // ---------------- DM ----------------
 function setMode(m) {
   state.mode = m;
-  $("#content").classList.toggle("dm", m === "dm");
+  $("#content").classList.toggle("dm", m !== "post");
   $("#dmNav").classList.toggle("sel", m === "dm");
-  $("#seg").style.display = m === "dm" ? "none" : "";
-  if (m === "dm") { state.sel = null; renderList(); }
+  $("#coserNav").classList.toggle("sel", m === "cosers");
+  $("#seg").style.display = m !== "post" ? "none" : "";
+  if (m !== "post") { state.sel = null; renderList(); }
 }
 async function loadDM() {
   $("#title").textContent = "X DM 보내기";
@@ -526,6 +633,368 @@ function confirmDM() {
 }
 $("#dmNav").onclick = () => { setMode("dm"); loadDM(); };
 
+// ---------------- 코스어 주소록 ----------------
+state.cosers = []; state.cq = "";
+async function loadCosers() {
+  const r = await api("cosers_list");
+  state.cosers = r.cosers || [];
+  $("#coserCnt").textContent = state.cosers.length ? state.cosers.length + "명" : "";
+  if (state.mode === "cosers") renderCosers();
+}
+function renderCosers() {
+  $("#title").textContent = "코스어 주소록";
+  const q = state.cq.trim().toLowerCase();
+  const list = state.cosers.filter(c => !q || [c.name, c.x, c.instagram, c.email, c.memo].join(" ").toLowerCase().includes(q));
+  const noMail = state.cosers.filter(c => !c.email).length;
+  const rows = list.map(c => `<tr data-id="${c.id}"><td class="who2"><b>${esc(c.name)}</b>${c.memo ? `<span>${esc(c.memo)}</span>` : ""}</td>
+    <td class="${c.x ? "" : "muted"}">${c.x ? "@" + esc(c.x) : "-"}</td><td class="${c.instagram ? "" : "muted"}">${c.instagram ? "@" + esc(c.instagram) : "-"}</td>
+    <td class="${c.email ? "" : "muted"}">${c.email ? esc(c.email) : "없음"}</td></tr>`).join("");
+  const focused = document.activeElement && document.activeElement.id === "cq";
+  $("#content").innerHTML = `
+    <div class="card" style="overflow:auto">
+      <div style="padding:12px"><input class="search" id="cq" placeholder="이름·아이디·메일로 찾기" value="${esc(state.cq)}"></div>
+      ${list.length ? `<table class="dmtable cstable"><tr><th>이름</th><th>X</th><th>인스타</th><th>메일</th></tr>${rows}</table>`
+        : `<div class="empty">${state.cosers.length ? "찾는 사람이 없습니다" : "<b>아직 아무도 없습니다</b>오른쪽 '새 코스어'로 넣거나, 게시물 화면의 '주소록에 추가'를 누르세요."}</div>`}
+    </div>
+    <div class="panel">
+      <div class="box"><h3>저장된 코스어</h3><div class="num">${state.cosers.length}<small> 명</small></div>
+        ${noMail ? `<div class="msg info">메일이 없는 사람이 ${noMail}명 있습니다. 알게 되면 넣어 두세요.</div>` : ""}
+        <div class="hint" style="margin-top:8px">이 PC에만 저장됩니다(~/.snspost/코스어.json). 게시물 글에 나온 @아이디로 자동으로 찾아 줍니다.</div></div>
+      <div class="actions"><button class="primary" id="cNew">새 코스어</button></div>
+    </div>`;
+  const qi = $("#cq");
+  qi.oninput = () => { state.cq = qi.value; renderCosers(); };
+  if (focused) { qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length); }
+  document.querySelectorAll(".cstable tr[data-id]").forEach(tr => tr.onclick = () => coserForm(state.cosers.find(c => c.id === tr.dataset.id), loadCosers));
+  $("#cNew").onclick = () => coserForm({}, loadCosers);
+}
+function coserForm(c, after) {
+  c = c || {};
+  const f = (id, label, v, ph = "", type = "text") => `<label>${label}<input type="${type}" id="${id}" value="${esc(v || "")}" placeholder="${ph}" autocomplete="off"></label>`;
+  modal(`<h2>${c.id ? esc(c.name) + "님 정보" : "새 코스어"}</h2>
+    <div class="form">
+      ${f("cName", "이름 (부르는 이름)", c.name, "예: 사메")}
+      ${f("cX", "X 아이디", c.x, "@ 없이, 주소를 붙여 넣어도 됩니다")}
+      ${f("cIg", "인스타 아이디", c.instagram, "@ 없이, 주소를 붙여 넣어도 됩니다")}
+      ${f("cMail", "사진 받을 메일", c.email, "예: name@gmail.com", "email")}
+      <label>메모<textarea id="cMemo" placeholder="예: 원본은 구글 드라이브로, 보정본만 메일로">${esc(c.memo || "")}</textarea></label>
+    </div>
+    <div class="msg bad" id="cErr" style="display:none"></div>
+    <div class="btns" style="margin-top:16px">
+      ${c.id ? `<button class="cancel" id="cDel" style="margin-right:auto;color:var(--bad)">주소록에서 빼기</button>` : ""}
+      <button class="cancel" id="mNo">닫기</button><button class="go" id="cSave">저장</button></div>`);
+  $("#mNo").onclick = closeModal;
+  setTimeout(() => (c.name ? $("#cMail") : $("#cName")).focus(), 30);
+  $("#cSave").onclick = async () => {
+    const r = await api("coser_save", { coser: { id: c.id || "", name: $("#cName").value, x: $("#cX").value, instagram: $("#cIg").value, email: $("#cMail").value, memo: $("#cMemo").value } });
+    if (!r.ok) { $("#cErr").style.display = "flex"; $("#cErr").textContent = r.error; return; }
+    state.cosers = r.cosers; $("#coserCnt").textContent = r.cosers.length + "명";
+    closeModal(); toast("저장했습니다"); after && after();
+  };
+  if (c.id) $("#cDel").onclick = () => {
+    modal(`<h2>${esc(c.name)}님을 주소록에서 뺄까요?</h2><div class="hint">바로 앞 내용은 코스어.json.bak 에 남습니다.</div>
+      <div class="btns" style="margin-top:16px"><button class="cancel" id="mNo">취소</button><button class="go" id="mGo" style="background:var(--bad)">빼기</button></div>`);
+    $("#mNo").onclick = () => coserForm(c, after);
+    $("#mGo").onclick = async () => { const r = await api("coser_delete", { id: c.id }); closeModal(); if (!r.ok) return toast(r.error); state.cosers = r.cosers; toast("뺐습니다"); after && after(); };
+  };
+}
+$("#coserNav").onclick = () => { setMode("cosers"); loadCosers(); };
+$("#newNav").onclick = () => openNewPost();
+
+// ---------------- 여러 개 차례로 올리기 ----------------
+state.q = { pick: {}, gap: 60, pauseFirst: true };
+const PLAT_KO = { x: "X", instagram: "인스타" };
+$("#queueNav").onclick = async () => { setMode("queue"); await loadPosts(); renderQueue(); };
+function qKey(p, plat) { return p.path + "|" + plat; }
+function qItems() {
+  const out = [];
+  state.posts.forEach(p => ["x", "instagram"].forEach(plat => { if (state.q.pick[qKey(p, plat)] && !p.posted[plat]) out.push({ post: p, platform: plat }); }));
+  return out;
+}
+function renderQueue() {
+  $("#title").textContent = "여러 개 차례로 올리기";
+  const q = state.q;
+  const rows = state.posts.map(p => `<tr><td class="who2"><b>${esc(p.name)}</b><span>${p.group ? esc(p.group) + " · " : ""}사진 ${p.images}장</span></td>
+    ${["x", "instagram"].map(plat => p.posted[plat]
+      ? `<td><label class="ck off"><span class="chip done">${PLAT_KO[plat]} 올림</span></label></td>`
+      : `<td><label class="ck"><input type="checkbox" data-k="${esc(qKey(p, plat))}" ${q.pick[qKey(p, plat)] ? "checked" : ""}>${PLAT_KO[plat]}</label></td>`).join("")}</tr>`).join("");
+  const items = qItems(), nIg = items.filter(i => i.platform === "instagram").length;
+  const gaps = [[0, "바로바로"], [30, "30초"], [60, "1분"], [180, "3분"], [300, "5분"], [600, "10분"], [1800, "30분"]];
+  $("#content").innerHTML = `
+    <div class="card" style="overflow:auto">
+      <div style="padding:12px;display:flex;gap:8px"><button class="ghost" id="qAllX" style="flex:none">안 올린 X 모두</button><button class="ghost" id="qAllIg" style="flex:none">안 올린 인스타 모두</button><button class="ghost" id="qNone" style="flex:none">모두 풀기</button></div>
+      ${state.posts.length ? `<table class="dmtable qtable"><tr><th>게시물</th><th>X</th><th>인스타</th></tr>${rows}</table>` : `<div class="empty">게시물이 없습니다</div>`}
+    </div>
+    <div class="panel">
+      <div class="box"><h3>올릴 것</h3><div class="num">${items.length}<small> 건</small></div>
+        <div class="hint">위에서부터 차례로, 한 게시물은 X 다음 인스타 순서로 올립니다. 하나라도 실패하면 거기서 멈춥니다.</div></div>
+      <div class="box"><h3>설정</h3>
+        <div class="opt"><div><div class="t">게시 간격</div><div class="d">한 건 올리고 다음 건까지 기다리는 시간</div></div>
+          <select id="qGap" style="width:auto;border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit">${gaps.map(([v, t]) => `<option value="${v}" ${q.gap === v ? "selected" : ""}>${t}</option>`).join("")}</select></div>
+        <div class="opt"><div><div class="t">첫 게시 뒤 멈추고 확인</div><div class="d">첫 건이 잘 올라갔는지 보고 '계속'을 눌러야 이어 갑니다</div></div>
+          <label class="switch"><input type="checkbox" id="qPause" ${q.pauseFirst ? "checked" : ""}><span></span></label></div>
+        ${nIg ? `<div class="opt"><div><div class="t">인스타 공유는 내가 직접 누름</div><div class="d">켜 두면 인스타 건마다 웨일 창에서 '공유하기'를 직접 눌러야 다음으로 넘어갑니다</div></div>
+          <label class="switch"><input type="checkbox" id="qManual" ${state.manual ? "checked" : ""}><span></span></label></div>
+        <div class="opt"><div><div class="t">인스타 비율</div><div class="d">모든 인스타 건에 같게 적용</div></div>
+          <div class="mini" id="qFit">${[["original", "원본"], ["1:1", "1:1"], ["4:5", "4:5"]].map(([f, t]) => `<button data-f="${f}" class="${state.fit === f ? "on" : ""}">${t}</button>`).join("")}</div></div>` : ""}
+      </div>
+      <div class="actions"><button class="primary" id="qGo" ${items.length ? "" : "disabled"}>${items.length}건 차례로 올리기</button></div>
+    </div>`;
+  document.querySelectorAll(".qtable input[data-k]").forEach(c => c.onchange = () => { q.pick[c.dataset.k] = c.checked; renderQueue(); });
+  const pickAll = plat => { state.posts.forEach(p => { if (!p.posted[plat]) q.pick[qKey(p, plat)] = true; }); renderQueue(); };
+  $("#qAllX").onclick = () => pickAll("x");
+  $("#qAllIg").onclick = () => pickAll("instagram");
+  $("#qNone").onclick = () => { q.pick = {}; renderQueue(); };
+  $("#qGap").onchange = e => { q.gap = +e.target.value; };
+  $("#qPause").onchange = e => { q.pauseFirst = e.target.checked; };
+  if ($("#qManual")) $("#qManual").onchange = e => { state.manual = e.target.checked; };
+  document.querySelectorAll("#qFit button").forEach(b => b.onclick = () => { state.fit = b.dataset.f; renderQueue(); });
+  $("#qGo").onclick = queueConfirm;
+}
+async function queueConfirm() {
+  const items = qItems();
+  modal(`<h2><span class="spinner"></span>게시물 확인하는 중</h2><div class="hint">글자 수·사진·확인 코드를 하나씩 봅니다.</div>`);
+  const checked = [];
+  for (const it of items) {
+    const d = await api("post_detail", { path: it.post.path, platform: it.platform, fit: state.fit, reply: "" });
+    checked.push({ ...it, d });
+  }
+  const bad = checked.filter(c => !c.d.ok || c.d.problems.length || c.d.posted.length);
+  const gapT = state.q.gap ? `${state.q.gap >= 60 ? state.q.gap / 60 + "분" : state.q.gap + "초"} 간격` : "간격 없이";
+  const list = checked.map((c, i) => `<div><span class="chip">${i + 1}</span><span class="nm">${esc(c.post.name)}</span><span class="chip">${PLAT_KO[c.platform]}</span>
+    ${!c.d.ok ? `<span class="chip" style="background:var(--bad-weak);color:var(--bad)">글 없음</span>` : c.d.problems.length ? `<span class="chip" style="background:var(--bad-weak);color:var(--bad)">${esc(c.d.problems[0])}</span>` : c.d.posted.length ? `<span class="chip">이미 올림</span>` : ""}</div>`).join("");
+  modal(`<h2>${bad.length ? "올릴 수 없는 것이 있습니다" : `${checked.length}건을 차례로 올릴까요?`}</h2>
+    <div class="hint">${bad.length ? "빨간 표시를 고친 뒤 다시 눌러 주세요." : `${gapT} · ${state.q.pauseFirst && checked.length > 1 ? "첫 건 뒤 멈춤" : "멈춤 없이"}${checked.some(c => c.platform === "instagram") ? (state.manual ? " · 인스타는 공유 직전까지" : " · 인스타도 자동 공유") : ""}`}</div>
+    <div class="qres" style="max-height:340px;overflow:auto">${list}</div>
+    <div class="btns" style="margin-top:16px"><button class="cancel" id="mNo">취소</button>${bad.length ? "" : `<button class="go" id="mGo">올리기 시작</button>`}</div>`);
+  $("#mNo").onclick = closeModal;
+  if (bad.length) return;
+  $("#mGo").onclick = async () => {
+    const payload = checked.map(c => ({ name: c.post.name, path: c.post.path, platform: c.platform, code: c.d.code, fit: state.fit, reply: "" }));
+    const r = await api("queue_start", { items: payload, gapSecs: state.q.gap, manual: state.manual, pauseFirst: state.q.pauseFirst });
+    if (!r.ok) { modal(`<h2>시작하지 못했습니다</h2><div class="msg bad">${esc(r.error)}</div><div class="btns" style="margin-top:16px"><button class="cancel" id="mNo">닫기</button></div>`); $("#mNo").onclick = closeModal; return; }
+    watchQueue();
+  };
+}
+function watchQueue() {
+  modal(`<h2 id="qh"><span class="spinner"></span>차례로 올리는 중</h2><div class="hint" id="qhint">창을 닫지 마세요.</div><div class="qres" id="qr" style="display:none"></div><div class="log" id="jlog"></div><div class="btns" id="jbtns" style="margin-top:16px"></div>`);
+  let shown = "";
+  const tick = async () => {
+    const j = await api("job"), p = j.progress || {};
+    const el = $("#jlog"); if (el) { el.textContent = j.log.join("\n") || "준비 중…"; el.scrollTop = el.scrollHeight; }
+    const res = (j.result && j.result.results) || p.results || [];
+    if (res.length) { $("#qr").style.display = ""; $("#qr").innerHTML = res.map(r => `<div><span>${r.status === "ok" ? "✓" : r.status === "check" ? "?" : "✕"}</span><span class="nm">${esc(r.name)}</span><span class="chip">${PLAT_KO[r.platform]}</span>
+      ${r.url ? `<a href="${r.url}" target="_blank">보기</a>` : ""}${r.status === "check" ? `<button class="mini-btn" data-mk="${esc(r.path)}|${r.platform}">직접 올렸어요</button>` : ""}</div>`).join("");
+      document.querySelectorAll("[data-mk]").forEach(b => b.onclick = async () => { const [path, platform] = b.dataset.mk.split("|"); await api("mark_posted", { path, platform }); b.replaceWith(Object.assign(document.createElement("span"), { className: "chip done", textContent: "올림 표시함" })); }); }
+    if (j.running) {
+      const from = j.log.map(l => /^\[\d+\/\d+\]/.test(l)).lastIndexOf(true);
+      const igWait = p.platform === "instagram" && j.log.slice(Math.max(from, 0)).some(l => l.includes("공유는 누르지 않았습니다"));
+      const mode = p.waiting ? "wait" : igWait ? "ig" : "run";
+      if (p.n) $("#qh").innerHTML = `<span class="spinner"></span>${p.waiting ? "첫 게시물을 확인해 주세요" : `${Math.min(p.i + 1, p.n)} / ${p.n} 올리는 중`}`;
+      if (mode !== shown) {
+        shown = mode;
+        $("#qhint").textContent = mode === "wait" ? "잘 올라갔으면 '계속'을 눌러 주세요. 이상하면 '남은 것 취소'." : mode === "ig" ? "웨일 창에서 '공유하기'를 누르면 다음으로 넘어갑니다." : "창을 닫지 마세요.";
+        $("#jbtns").innerHTML = (mode === "ig" ? `<button class="cancel" id="qClose">이 건 끝내기 (웨일 창 닫기)</button>` : "")
+          + `<button class="cancel" id="qCancel">남은 것 취소</button>` + (mode === "wait" ? `<button class="go" id="qResume">계속</button>` : "");
+        if ($("#qClose")) $("#qClose").onclick = () => api("job_stop");
+        $("#qCancel").onclick = async () => { await api("queue_cancel"); $("#qCancel").disabled = true; $("#qCancel").textContent = "지금 건만 마치고 멈춥니다"; };
+        if ($("#qResume")) $("#qResume").onclick = async () => { await api("queue_resume"); $("#qResume").disabled = true; };
+      }
+      return setTimeout(tick, 1000);
+    }
+    const r = j.result || {};
+    $("#qh").innerHTML = r.ok ? "✓ 끝났습니다" : "멈췄습니다";
+    $("#qhint").textContent = "";
+    el.insertAdjacentHTML("beforebegin", `<div class="msg ${r.ok ? "ok" : "bad"}">${esc(r.message || "")}</div>`);
+    $("#jbtns").innerHTML = `<button class="go" id="mNo">닫기</button>`;
+    $("#mNo").onclick = async () => { closeModal(); state.q.pick = {}; await loadPosts(); if (state.mode === "queue") renderQueue(); };
+    loadCredits();
+  };
+  tick();
+}
+
+// ---------------- 새 게시물 만들기 ----------------
+const NP_KEEP = ["group", "event", "work", "xtags", "igtags"];
+const NP_DEFAULT = { group: "", event: "", work: "", xtags: "", igtags: "", coser: "", charKo: "", charEn: "", jp: "", kr: "" };
+state.np = null;
+function npSaved() { try { return JSON.parse(localStorage.getItem("np") || "{}"); } catch { return {}; } }
+function xWeight(t) {
+  let n = 0;
+  for (const ch of t.replace(/https?:\/\/\S+/g, "x".repeat(23))) {
+    const c = ch.codePointAt(0);
+    n += (c <= 4351 || (c >= 8192 && c <= 8205) || (c >= 8208 && c <= 8223) || (c >= 8242 && c <= 8247)) ? 1 : 2;
+  }
+  return n;
+}
+function npText(f) {
+  const c = state.cosers.find(x => x.id === f.coser) || {};
+  const q = t => t.trim() ? (/^[『「"]/.test(t.trim()) ? t.trim() : `『${t.trim()}』`) : "";
+  const lines = [q(f.jp), q(f.kr)].filter(Boolean).join("\n");
+  const head = [f.work.trim(), f.charEn.trim()].filter(Boolean).join(" — ");
+  const part = (top, cos, me, tags) => [top.filter(Boolean).join("\n"), lines, [cos ? `Cos : @${cos}` : "", `photo📷 by : @${me}`].filter(Boolean).join("\n"), tags.trim()].filter(Boolean).join("\n\n");
+  return `[X @madcat009]\n${part([f.event.trim(), head], c.x, "madcat009", f.xtags)}\n\n\n[인스타 @madcat135]\n${part([head], c.instagram, "madcat135", f.igtags)}`;
+}
+function npSections(t) {
+  const m = t.split(/^\[(.+?)\]\s*$/m);
+  const out = {};
+  for (let i = 1; i < m.length; i += 2) out[/^x\b/i.test(m[i]) ? "x" : "ig"] = (m[i + 1] || "").trim();
+  return out;
+}
+async function openNewPost(paths) {
+  setMode("new");
+  $("#title").textContent = "새 게시물 만들기";
+  const info = await api("new_post_info");
+  if (!info.ok) { $("#content").innerHTML = `<div class="empty" style="grid-column:1/-1"><b>만들 수 없습니다</b>${esc(info.error || "")}</div>`; return; }
+  if (!state.cosers.length) await loadCosers();
+  const saved = npSaved();
+  if (!state.np) state.np = { f: { ...NP_DEFAULT, ...saved }, images: [], text: "", edited: false };
+  state.np.groups = info.groups;
+  const f = state.np.f;
+  if (!info.groups.some(g => g.path === f.group)) f.group = (info.groups.slice().reverse().find(g => g.posts > 0) || info.groups[info.groups.length - 1]).path;
+  npFillFromLast();
+  renderNewPost();
+  if (paths && paths.length) npAdd(paths);
+}
+// 비어 있는 행사·작품·해시태그를 그 폴더의 가장 최근 게시물 글에서 채운다
+function npFillFromLast() {
+  const f = state.np.f, g = state.np.groups.find(g => g.path === f.group);
+  if (!g) return;
+  const paras = t => (t || "").split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
+  const tags = t => { const p = paras(t); const last = p[p.length - 1] || ""; return /^#/.test(last) ? last : ""; };
+  const x = paras(g.last_x);
+  if (x.length) {
+    const top = x[0].split("\n");
+    if (!f.event && top.length > 1) f.event = top[0].trim();
+    const head = top[top.length - 1];
+    if (!f.work && head.includes(" — ")) f.work = head.split(" — ")[0].trim();
+  }
+  if (!f.xtags) f.xtags = tags(g.last_x);
+  if (!f.igtags) f.igtags = tags(g.last_ig);
+  state.np.filledFrom = g.last_x || g.last_ig ? g.name : "";
+}
+function npInput(id, label, ph = "") { return `<label>${label}<input type="text" id="np_${id}" value="${esc(state.np.f[id] || "")}" placeholder="${ph}"></label>`; }
+function renderNewPost() {
+  const np = state.np, f = np.f;
+  $("#content").innerHTML = `
+    <div class="np">
+      <div class="card" style="padding:18px">
+        <div class="drop" id="drop"><b>사진을 여기로 끌어다 놓으세요</b>폴더를 통째로 놓아도 됩니다 · 원본은 그대로 두고 복사합니다<br><br>
+          <button class="ghost" id="npPick" style="flex:none;padding:7px 14px">사진 고르기</button></div>
+        <div class="phs" id="phs"></div>
+      </div>
+      <div class="card" style="padding:18px;margin-top:16px">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h3 style="margin:0;font-size:13px;color:var(--sub)">글.txt</h3><span class="hint" id="npCount"></span></div>
+        <div class="hint" id="npEdited" style="margin:6px 0"></div>
+        <textarea class="txt" id="npText" spellcheck="false"></textarea>
+      </div>
+    </div>
+    <div class="panel np">
+      <div class="box form"><h3>어디에 만들까요</h3>
+        <label>행사 폴더<select id="np_group">${np.groups.map(g => `<option value="${esc(g.path)}" ${g.path === f.group ? "selected" : ""}>${esc(g.name)} (다음 번호 ${g.next})</option>`).join("")}</select></label>
+        <label>코스어<select id="np_coser"><option value="">(고르기)</option>${state.cosers.map(c => `<option value="${c.id}" ${c.id === f.coser ? "selected" : ""}>${esc(c.name)}${c.x ? " · @" + esc(c.x) : ""}</option>`).join("")}<option value="__new">＋ 새 코스어 넣기…</option></select></label>
+        ${npInput("charKo", "캐릭터 (폴더 이름용)", "예: 가쓰시카 호쿠사이")}
+        <label>폴더 이름<input type="text" id="npName" placeholder="자동으로 채워집니다"></label>
+      </div>
+      <div class="box form"><h3>글 내용</h3>
+        ${npInput("event", "행사 (X 첫 줄)", "예: AGF 2026")}
+        <div class="two">${npInput("work", "작품 (영문)", "Fate/Grand Order")}${npInput("charEn", "캐릭터 (영문)", "Katsushika Hokusai")}</div>
+        ${npInput("jp", "대사 (일본어)", "『』는 자동으로 붙습니다")}
+        ${npInput("kr", "대사 (한국어)")}
+        <label>X 해시태그<textarea id="np_xtags" placeholder="#AGF2026 #FGOコスプレ">${esc(f.xtags)}</textarea></label>
+        <label>인스타 해시태그<textarea id="np_igtags" placeholder="#AGF2026 #코스프레 ...">${esc(f.igtags)}</textarea></label>
+        <div class="hint" style="margin-top:8px">행사·작품·해시태그는 다음 게시물에도 그대로 남습니다. 캐릭터 이름이 든 해시태그는 바꿔 주세요.</div>
+      </div>
+      <div class="msg bad" id="npErr" style="display:none"></div>
+      <div class="actions"><button class="primary" id="npGo" style="background:var(--accent)">폴더 만들기</button>
+        <div class="row"><button class="ghost" id="npReset">새로 시작</button></div></div>
+    </div>`;
+  ["charKo", "event", "work", "charEn", "jp", "kr", "xtags", "igtags"].forEach(k => $("#np_" + k).oninput = e => { f[k] = e.target.value; npUpdate(true); });
+  $("#np_group").onchange = e => { f.group = e.target.value; np.nameEdited = false; npUpdate(true); };
+  $("#np_coser").onchange = e => {
+    if (e.target.value === "__new") { e.target.value = f.coser; const before = new Set(state.cosers.map(c => c.id)); return coserForm({}, async () => { await loadCosers(); f.coser = (state.cosers.find(c => !before.has(c.id)) || {}).id || f.coser; renderNewPost(); }); }
+    f.coser = e.target.value; npUpdate(true);
+  };
+  $("#npName").oninput = () => { np.nameEdited = true; };
+  $("#npText").oninput = e => { np.text = e.target.value; np.edited = true; npUpdate(false); };
+  $("#npPick").onclick = async () => { const r = await api("pick_images"); npMerge(r.images || []); };
+  $("#npReset").onclick = () => { state.np = null; openNewPost(); };
+  $("#npGo").onclick = npCreate;
+  npRenderPhotos(); npUpdate(!np.edited);
+  if (np.name) $("#npName").value = np.name;
+}
+function npUpdate(regen) {
+  const np = state.np, f = np.f;
+  const saved = {}; NP_KEEP.forEach(k => saved[k] = f[k]); localStorage.setItem("np", JSON.stringify(saved));
+  if (regen && !np.edited) { np.text = npText(f); $("#npText").value = np.text; }
+  if (!$("#npText").value && np.text) $("#npText").value = np.text;
+  $("#npEdited").innerHTML = np.edited ? `글을 직접 고쳤습니다. 왼쪽 칸을 바꿔도 덮어쓰지 않습니다 · <a href="#" id="npRegen">칸 내용으로 다시 만들기</a>` : "오른쪽 칸을 채우면 자동으로 써집니다. 여기서 바로 고쳐도 됩니다.";
+  if ($("#npRegen")) $("#npRegen").onclick = e => { e.preventDefault(); np.edited = false; npUpdate(true); };
+  const sec = npSections(np.text);
+  const xw = sec.x !== undefined ? xWeight(sec.x) : null, ig = sec.ig !== undefined ? [...sec.ig].length : null;
+  $("#npCount").innerHTML = [xw !== null ? `X <b style="color:${xw > 280 ? "var(--bad)" : "inherit"}">${xw}</b>/280` : "", ig !== null ? `인스타 ${ig}/2200` : ""].filter(Boolean).join(" · ");
+  if (!np.nameEdited) {
+    const g = np.groups.find(g => g.path === f.group), c = state.cosers.find(x => x.id === f.coser);
+    np.name = [g ? g.next : "", c ? c.name : "", f.charKo.trim()].filter(Boolean).join("_");
+    $("#npName").value = np.name;
+  }
+}
+function npRenderPhotos() {
+  const ims = state.np.images;
+  $("#phs").innerHTML = ims.map((im, i) => `<div class="ph"><img src="${img(im.path, 300)}" class="zoomable" data-np="${i}"><span class="no">${i + 1}</span>
+    <div class="tools"><button data-mv="${i}" data-d="-1" title="앞으로">‹</button><button data-rm="${i}" title="빼기">✕</button><button data-mv="${i}" data-d="1" title="뒤로">›</button></div></div>`).join("");
+  document.querySelectorAll("[data-mv]").forEach(b => b.onclick = e => { e.stopPropagation(); const i = +b.dataset.mv, j = i + +b.dataset.d; if (j < 0 || j >= ims.length) return; [ims[i], ims[j]] = [ims[j], ims[i]]; npRenderPhotos(); });
+  document.querySelectorAll("[data-rm]").forEach(b => b.onclick = e => { e.stopPropagation(); ims.splice(+b.dataset.rm, 1); npRenderPhotos(); });
+  $("#drop").querySelector("b").textContent = ims.length ? `사진 ${ims.length}장 · 더 끌어다 놓으면 뒤에 붙습니다` : "사진을 여기로 끌어다 놓으세요";
+}
+function npMerge(list) {
+  const have = new Set(state.np.images.map(i => i.path));
+  const add = list.filter(i => !have.has(i.path));
+  state.np.images.push(...add);
+  npRenderPhotos();
+  if (add.length) toast(`사진 ${add.length}장을 넣었습니다`);
+}
+async function npAdd(paths) { const r = await api("stage_images", { paths }); if (r.none) toast("사진 파일이 없습니다"); npMerge(r.images || []); }
+async function npCreate() {
+  const np = state.np, name = $("#npName").value.trim();
+  const errBox = t => { $("#npErr").style.display = "flex"; $("#npErr").textContent = t; };
+  $("#npErr").style.display = "none";
+  if (!np.images.length) return errBox("사진을 넣어 주세요.");
+  if (!name) return errBox("폴더 이름을 적어 주세요.");
+  const g = np.groups.find(g => g.path === np.f.group);
+  modal(`<h2>이렇게 만들까요?</h2><div class="sum">
+      <div><span>넣을 곳</span><span>${esc(g ? g.name : "")}</span></div>
+      <div><span>폴더 이름</span><span>${esc(name)}</span></div>
+      <div><span>사진</span><span>${np.images.length}장 (복사, 원본 그대로)</span></div></div>
+    <div class="btns"><button class="cancel" id="mNo">취소</button><button class="go" id="mGo">만들기</button></div>`);
+  $("#mNo").onclick = closeModal;
+  $("#mGo").onclick = async () => {
+    modal(`<h2><span class="spinner"></span>사진 복사하는 중</h2>`);
+    const r = await api("create_post", { group: np.f.group, name, images: np.images.map(i => i.path), text: $("#npText").value });
+    closeModal();
+    if (!r.ok) return errBox(r.error);
+    ["coser", "charKo", "charEn", "jp", "kr"].forEach(k => np.f[k] = "");
+    state.np = { f: np.f, images: [], text: "", edited: false };
+    toast("폴더를 만들었습니다");
+    setMode("post"); await loadPosts();
+    state.sel = r.path; state.slide = 0; renderList(); loadDetail();
+  };
+}
+(function dragDrop() {
+  const wv = window.__TAURI__.webview && window.__TAURI__.webview.getCurrentWebview && window.__TAURI__.webview.getCurrentWebview();
+  if (!wv) return;
+  wv.onDragDropEvent(ev => {
+    const t = ev.payload.type, dz = $("#drop");
+    if (t === "enter" || t === "over") { if (dz) dz.classList.add("over"); }
+    else if (t === "leave") { if (dz) dz.classList.remove("over"); }
+    else if (t === "drop") {
+      if (dz) dz.classList.remove("over");
+      const paths = ev.payload.paths || [];
+      if (!paths.length) return;
+      if (state.mode === "new" && state.np) npAdd(paths); else openNewPost(paths);
+    }
+  });
+})();
+
 $("#seg").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
   state.plat = b.dataset.p; state.slide = 0;
@@ -601,6 +1070,7 @@ async function checkUpdate() {
 loadPosts();
 loadCredits();
 checkUpdate();
+loadCosers();
 </script>
 </body>
 </html>

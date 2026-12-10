@@ -1,10 +1,12 @@
 //! SNS 업로드 앱(Tauri). 화면은 ui/index.html, 일은 여기서 한다.
 //! 예전 파이썬 앱과 같은 설정(~/.snspost/gui.json)·게시기록·로그인 정보를 그대로 쓴다.
 
+mod cosers;
 mod dm;
 mod folder;
 mod ig;
 mod imgutil;
+mod newpost;
 mod paths;
 mod secrets;
 mod xapi;
@@ -33,6 +35,7 @@ struct Job {
     log: Vec<String>,
     result: Option<Value>,
     stoppable: bool,
+    progress: Value,
 }
 
 struct AppState {
@@ -40,6 +43,11 @@ struct AppState {
     job: Arc<Mutex<Job>>,
     stop: Arc<AtomicBool>,
     child: ig::ChildSlot,
+    /// 새 게시물 만들기에서 끌어다 놓은 사진(썸네일·복사 허용)
+    staged: Mutex<std::collections::HashSet<PathBuf>>,
+    /// 차례로 올리기: 남은 것 취소 / 첫 게시 뒤 계속
+    cancel: Arc<AtomicBool>,
+    resume: Arc<AtomicBool>,
 }
 
 fn settings_file() -> PathBuf {
@@ -69,6 +77,9 @@ impl AppState {
 
     fn allowed(&self, p: &Path) -> bool {
         let Ok(p) = folder::resolve(p) else { return false };
+        if self.staged.lock().unwrap().contains(&p) {
+            return true;
+        }
         let mut roots = vec![paths::home().join("prepared")];
         if let Some(r) = self.root() {
             roots.push(r);
@@ -246,6 +257,7 @@ fn post_detail_impl(path: &str, plat: &str, fit: &str, reply: &str) -> Value {
         Ok(c) => c,
         Err(e) => return json!({"ok": false, "error": e}),
     };
+    let (cs, unknown) = cosers::match_text(&f.text);
     let posted: Vec<Value> = f
         .already_posted()
         .iter()
@@ -255,6 +267,7 @@ fn post_detail_impl(path: &str, plat: &str, fit: &str, reply: &str) -> Value {
         "ok": true, "platform": plat, "name": folder::file_name(&f.path), "path": f.path.to_string_lossy(),
         "text": f.text, "text_source": f.text_source, "images": images, "count": count, "notes": notes,
         "problems": problems, "posted": posted, "code": code, "first_ratio": first_ratio,
+        "cosers": cs, "unknown_handles": unknown,
     })
 }
 
@@ -282,82 +295,188 @@ async fn pick_root(app: AppHandle, state: State<'_, AppState>) -> Result<Value, 
 }
 
 // ---------------- 게시 ----------------
+struct PubReq {
+    path: String,
+    plat: String,
+    fit: String,
+    reply: String,
+    manual: bool,
+    force: bool,
+    code: String,
+}
+
+impl PubReq {
+    fn from(v: &Value, manual: bool, force: bool) -> Self {
+        let g = |k: &str, d: &str| v[k].as_str().unwrap_or(d).to_string();
+        PubReq { path: g("path", ""), plat: g("platform", ""), fit: g("fit", "original"), reply: g("reply", ""), manual, force, code: g("code", "") }
+    }
+}
+
+/// 미리보기를 다시 계산해서 올려도 되는지 본다.
+fn precheck(r: &PubReq) -> Result<Value, Value> {
+    let detail = post_detail_impl(&r.path, &r.plat, &r.fit, &r.reply);
+    if detail["ok"] != json!(true) {
+        return Err(detail);
+    }
+    let problems: Vec<String> = serde_json::from_value(detail["problems"].clone()).unwrap_or_default();
+    if !problems.is_empty() {
+        return Err(err(format!("문제가 있어 올리지 않습니다: {}", problems.join(", "))));
+    }
+    if detail["code"].as_str() != Some(r.code.as_str()) {
+        return Err(json!({"ok": false, "error": "미리보기 뒤에 사진이나 글이 바뀌었습니다. 화면을 새로 보고 다시 눌러 주세요.", "changed": true}));
+    }
+    if detail["posted"].as_array().map(|a| !a.is_empty()).unwrap_or(false) && !r.force {
+        return Err(json!({"ok": false, "error": "이미 올린 게시물입니다.", "already": true}));
+    }
+    Ok(detail)
+}
+
+/// 한 건 올리기(백그라운드 스레드에서). 결과: {ok, message, url?, ask_mark?}
+fn publish_one(r: &PubReq, log: &dyn Fn(String), slot: &ig::ChildSlot, stop: &AtomicBool) -> Value {
+    stop.store(false, Ordering::SeqCst);
+    if r.plat == "x" {
+        let f = match PostFolder::load(&r.path, "x") {
+            Ok(f) => f,
+            Err(e) => return json!({"ok": false, "message": e}),
+        };
+        let mut ids = Vec::new();
+        let res = xapi::post_thread(&f.images, &f.text, &r.reply, log, &mut ids);
+        if let Some(first) = ids.first() {
+            let complete = ids.len() == xapi::split_images(&f.images).len();
+            let _ = f.add_record(json!({"via": "api", "ids": ids, "url": format!("https://x.com/i/status/{first}"), "complete": complete}));
+        }
+        return match res {
+            Ok(()) => json!({"ok": true, "message": "X에 올렸습니다.", "url": format!("https://x.com/i/status/{}", ids[0])}),
+            Err(e) => json!({"ok": false, "message": e}),
+        };
+    }
+    let ratio = if ig::RATIOS.contains(&r.fit.as_str()) { r.fit.clone() } else { "original".into() };
+    let mut args = vec!["ig".into(), r.path.clone(), "--via".into(), "browser".into(), "--ratio".into(), ratio, "--confirm".into(), r.code.clone()];
+    if r.manual {
+        args.push("--manual".into());
+    }
+    if r.force {
+        args.push("--force".into());
+    }
+    match ig::run(&args, slot, log) {
+        Err(e) => json!({"ok": false, "message": e}),
+        Ok((_, out)) if out.contains("완료: 인스타그램에 공유했습니다.") => json!({"ok": true, "message": "인스타에 공유했습니다."}),
+        Ok(_) if stop.load(Ordering::SeqCst) => json!({"ok": true, "message": "창을 닫고 끝냈습니다.", "ask_mark": true}),
+        Ok((_, out)) if out.contains("오류:") || out.contains("확인 코드가 다릅니다") || out.contains("멈춥니다") => {
+            let line = out.lines().rev().find(|l| l.contains("오류:") || l.contains("확인 코드") || l.contains("멈춥니다")).unwrap_or("");
+            json!({"ok": false, "message": line.trim()})
+        }
+        Ok(_) => json!({"ok": true, "message": "공유 직전 화면을 닫았습니다.", "ask_mark": true}),
+    }
+}
+
 #[tauri::command]
 async fn publish(body: Value, state: State<'_, AppState>) -> Result<Value, ()> {
     if state.job.lock().unwrap().running {
         return Ok(err("다른 작업이 진행 중입니다."));
     }
-    let plat = body["platform"].as_str().unwrap_or("").to_string();
-    let path = body["path"].as_str().unwrap_or("").to_string();
-    let fit = body["fit"].as_str().unwrap_or("original").to_string();
-    let reply = body["reply"].as_str().unwrap_or("").to_string();
-    let manual = body["manual"].as_bool().unwrap_or(false);
-    let force = body["force"].as_bool().unwrap_or(false);
-    let (p2, pl2, f2, r2) = (path.clone(), plat.clone(), fit.clone(), reply.clone());
-    let detail = blocking(move || post_detail_impl(&p2, &pl2, &f2, &r2)).await;
-    if detail["ok"] != json!(true) {
-        return Ok(detail);
-    }
-    let problems: Vec<String> = serde_json::from_value(detail["problems"].clone()).unwrap_or_default();
-    if !problems.is_empty() {
-        return Ok(err(format!("문제가 있어 올리지 않습니다: {}", problems.join(", "))));
-    }
-    if detail["code"] != body["code"] {
-        return Ok(json!({"ok": false, "error": "미리보기 뒤에 사진이나 글이 바뀌었습니다. 화면을 새로 보고 다시 눌러 주세요.", "changed": true}));
-    }
-    if detail["posted"].as_array().map(|a| !a.is_empty()).unwrap_or(false) && !force {
-        return Ok(json!({"ok": false, "error": "이미 올린 게시물입니다.", "already": true}));
-    }
-    if !state.begin(plat == "instagram" && manual) {
+    let req = PubReq::from(&body, body["manual"].as_bool().unwrap_or(false), body["force"].as_bool().unwrap_or(false));
+    let req = match blocking(move || precheck(&req).map(|_| req)).await {
+        Ok(r) => r,
+        Err(e) => return Ok(e),
+    };
+    if !state.begin(req.plat == "instagram" && req.manual) {
         return Ok(err("다른 작업이 진행 중입니다."));
     }
     let log = state.logger();
-    if plat == "x" {
-        state.run_bg(move || {
-            let f = match PostFolder::load(&path, "x") {
-                Ok(f) => f,
-                Err(e) => return json!({"ok": false, "message": e}),
-            };
-            let mut ids = Vec::new();
-            let r = xapi::post_thread(&f.images, &f.text, &reply, &log, &mut ids);
-            if let Some(first) = ids.first() {
-                let complete = ids.len() == xapi::split_images(&f.images).len();
-                let _ = f.add_record(json!({"via": "api", "ids": ids, "url": format!("https://x.com/i/status/{first}"), "complete": complete}));
-            }
-            match r {
-                Ok(()) => json!({"ok": true, "message": "X에 올렸습니다.", "url": format!("https://x.com/i/status/{}", ids[0])}),
-                Err(e) => json!({"ok": false, "message": e}),
-            }
-        });
-    } else {
-        let code = detail["code"].as_str().unwrap_or("").to_string();
-        let ratio = if ig::RATIOS.contains(&fit.as_str()) { fit } else { "original".into() };
-        let mut args = vec!["ig".into(), path, "--via".into(), "browser".into(), "--ratio".into(), ratio, "--confirm".into(), code];
-        if manual {
-            args.push("--manual".into());
-        }
-        if force {
-            args.push("--force".into());
-        }
-        let (slot, stop) = (state.child.clone(), state.stop.clone());
-        state.run_bg(move || match ig::run(&args, &slot, &log) {
-            Err(e) => json!({"ok": false, "message": e}),
-            Ok((_, out)) if out.contains("완료: 인스타그램에 공유했습니다.") => json!({"ok": true, "message": "인스타에 공유했습니다."}),
-            Ok(_) if stop.load(Ordering::SeqCst) => json!({"ok": true, "message": "창을 닫고 끝냈습니다.", "ask_mark": true}),
-            Ok((_, out)) if out.contains("오류:") || out.contains("확인 코드가 다릅니다") || out.contains("멈춥니다") => {
-                let line = out.lines().rev().find(|l| l.contains("오류:") || l.contains("확인 코드") || l.contains("멈춥니다")).unwrap_or("");
-                json!({"ok": false, "message": line.trim()})
-            }
-            Ok(_) => json!({"ok": true, "message": "공유 직전 화면을 닫았습니다.", "ask_mark": true}),
-        });
-    }
+    let (slot, stop) = (state.child.clone(), state.stop.clone());
+    state.run_bg(move || publish_one(&req, &log, &slot, &stop));
     Ok(json!({"ok": true}))
+}
+
+// ---------------- 차례로 올리기 ----------------
+#[tauri::command]
+fn queue_start(items: Vec<Value>, gap_secs: u64, manual: bool, pause_first: bool, state: State<'_, AppState>) -> Value {
+    if items.is_empty() {
+        return err("올릴 게시물을 골라 주세요.");
+    }
+    if !state.begin(true) {
+        return err("다른 작업이 진행 중입니다.");
+    }
+    state.cancel.store(false, Ordering::SeqCst);
+    state.resume.store(false, Ordering::SeqCst);
+    let reqs: Vec<(String, PubReq)> = items.iter().map(|v| (v["name"].as_str().unwrap_or("").to_string(), PubReq::from(v, manual, false))).collect();
+    let log = state.logger();
+    let (slot, stop, cancel, resume, job) = (state.child.clone(), state.stop.clone(), state.cancel.clone(), state.resume.clone(), state.job.clone());
+    let gap = gap_secs.clamp(0, 3600);
+    state.run_bg(move || {
+        let n = reqs.len();
+        let mut results: Vec<Value> = Vec::new();
+        let set_progress = |i: usize, name: &str, plat: &str, waiting: bool, results: &Vec<Value>| {
+            job.lock().unwrap().progress = json!({"i": i, "n": n, "name": name, "platform": plat, "waiting": waiting, "results": results});
+        };
+        let plat_ko = |p: &str| if p == "x" { "X" } else { "인스타" };
+        for (i, (name, req)) in reqs.iter().enumerate() {
+            if cancel.load(Ordering::SeqCst) {
+                break;
+            }
+            if i > 0 && gap > 0 {
+                set_progress(i, name, &req.plat, false, &results);
+                log(format!("— 다음 게시까지 {gap}초 기다립니다"));
+                let mut left = gap * 10;
+                while left > 0 && !cancel.load(Ordering::SeqCst) {
+                    std::thread::sleep(std::time::Duration::from_millis(100));
+                    left -= 1;
+                }
+                if cancel.load(Ordering::SeqCst) {
+                    break;
+                }
+            }
+            set_progress(i, name, &req.plat, false, &results);
+            log(format!("[{}/{n}] {name} → {}", i + 1, plat_ko(&req.plat)));
+            let r = match precheck(req) {
+                Err(e) => json!({"ok": false, "message": e["error"].as_str().unwrap_or("올릴 수 없습니다")}),
+                Ok(_) => publish_one(req, &log, &slot, &stop),
+            };
+            let status = if r["ok"] != json!(true) { "fail" } else if r["ask_mark"] == json!(true) { "check" } else { "ok" };
+            log(format!("  {} {}", match status { "ok" => "✓", "check" => "?", _ => "✕" }, r["message"].as_str().unwrap_or("")));
+            results.push(json!({"name": name, "path": req.path, "platform": req.plat, "status": status, "message": r["message"], "url": r["url"]}));
+            if status == "fail" {
+                log("실패해서 남은 게시물은 올리지 않고 멈춥니다.".into());
+                break;
+            }
+            if i == 0 && pause_first && n > 1 {
+                set_progress(i + 1, name, &req.plat, true, &results);
+                log("첫 게시물을 확인한 뒤 '계속'을 눌러 주세요.".into());
+                while !resume.load(Ordering::SeqCst) && !cancel.load(Ordering::SeqCst) {
+                    std::thread::sleep(std::time::Duration::from_millis(200));
+                }
+            }
+        }
+        let done = results.iter().filter(|r| r["status"] != json!("fail")).count();
+        let failed = results.iter().any(|r| r["status"] == json!("fail"));
+        let cancelled = cancel.load(Ordering::SeqCst) && results.len() < n;
+        set_progress(results.len(), "", "", false, &results);
+        let mut msg = format!("{n}개 중 {done}개를 마쳤습니다.");
+        if cancelled {
+            msg += " 나머지는 취소했습니다.";
+        }
+        json!({"ok": !failed, "message": msg, "results": results, "queue": true})
+    });
+    json!({"ok": true})
+}
+
+#[tauri::command]
+fn queue_resume(state: State<'_, AppState>) -> Value {
+    state.resume.store(true, Ordering::SeqCst);
+    json!({"ok": true})
+}
+
+#[tauri::command]
+fn queue_cancel(state: State<'_, AppState>) -> Value {
+    state.cancel.store(true, Ordering::SeqCst);
+    json!({"ok": true})
 }
 
 #[tauri::command]
 fn job(state: State<'_, AppState>) -> Value {
     let j = state.job.lock().unwrap();
-    json!({"running": j.running, "log": j.log, "result": j.result, "stoppable": j.stoppable})
+    json!({"running": j.running, "log": j.log, "result": j.result, "stoppable": j.stoppable, "progress": j.progress})
 }
 
 #[tauri::command]
@@ -619,6 +738,90 @@ async fn dm_send(code: String, state: State<'_, AppState>) -> Result<Value, ()> 
     }))
 }
 
+// ---------------- 새 게시물 ----------------
+#[tauri::command]
+fn new_post_info(state: State<'_, AppState>) -> Value {
+    match state.root() {
+        Some(r) => json!({"ok": true, "root": r.to_string_lossy(), "groups": newpost::groups(&r)}),
+        None => err("먼저 왼쪽 위 '변경'으로 게시물 폴더를 골라 주세요."),
+    }
+}
+
+fn stage(state: &AppState, paths: Vec<String>) -> Value {
+    let imgs = newpost::expand_images(&paths);
+    let mut st = state.staged.lock().unwrap();
+    let list: Vec<Value> = imgs
+        .iter()
+        .filter_map(|p| folder::resolve(p).ok())
+        .map(|p| {
+            st.insert(p.clone());
+            let size = fs::metadata(&p).map(|m| m.len()).unwrap_or(0);
+            json!({"path": p.to_string_lossy(), "name": folder::file_name(&p), "size": size})
+        })
+        .collect();
+    json!({"ok": true, "images": list, "none": !paths.is_empty() && list.is_empty()})
+}
+
+#[tauri::command]
+async fn stage_images(paths: Vec<String>, state: State<'_, AppState>) -> Result<Value, ()> {
+    Ok(stage(&state, paths))
+}
+
+#[tauri::command]
+async fn pick_images(app: AppHandle, state: State<'_, AppState>) -> Result<Value, ()> {
+    let picked = blocking(move || {
+        app.dialog()
+            .file()
+            .set_title("올릴 사진을 고르세요 (여러 장 가능)")
+            .add_filter("사진", &["jpg", "jpeg", "png", "webp", "JPG", "JPEG", "PNG"])
+            .blocking_pick_files()
+    })
+    .await;
+    let paths: Vec<String> =
+        picked.unwrap_or_default().into_iter().filter_map(|p| p.into_path().ok()).map(|p| p.to_string_lossy().into_owned()).collect();
+    Ok(stage(&state, paths))
+}
+
+#[tauri::command]
+async fn create_post(group: String, name: String, images: Vec<String>, text: String, state: State<'_, AppState>) -> Result<Value, ()> {
+    let Some(root) = state.root() else { return Ok(err("게시물 폴더를 먼저 골라 주세요.")) };
+    let (Ok(g), Ok(r)) = (folder::resolve(Path::new(&group)), folder::resolve(&root)) else { return Ok(err("넣을 폴더를 찾지 못했습니다.")) };
+    if !g.starts_with(&r) {
+        return Ok(err("게시물 폴더 밖에는 만들 수 없습니다."));
+    }
+    let imgs: Vec<PathBuf> = images.iter().map(PathBuf::from).collect();
+    if let Some(bad) = imgs.iter().find(|p| !state.allowed(p)) {
+        return Ok(err(format!("고르지 않은 사진이 섞여 있습니다: {}", folder::file_name(bad))));
+    }
+    Ok(blocking(move || match newpost::create(&g, &name, &imgs, &text) {
+        Ok(d) => json!({"ok": true, "path": d.to_string_lossy()}),
+        Err(e) => err(e),
+    })
+    .await)
+}
+
+// ---------------- 코스어 주소록 ----------------
+#[tauri::command]
+fn cosers_list() -> Value {
+    json!({"ok": true, "cosers": cosers::load()})
+}
+
+#[tauri::command]
+fn coser_save(coser: cosers::Coser) -> Value {
+    match cosers::upsert(coser) {
+        Ok(v) => json!({"ok": true, "cosers": v}),
+        Err(e) => err(e),
+    }
+}
+
+#[tauri::command]
+fn coser_delete(id: String) -> Value {
+    match cosers::delete(&id) {
+        Ok(v) => json!({"ok": true, "cosers": v}),
+        Err(e) => err(e),
+    }
+}
+
 // ---------------- 자동 업데이트 ----------------
 #[tauri::command]
 async fn update_check(app: AppHandle) -> Result<Value, ()> {
@@ -698,6 +901,9 @@ pub fn run() {
             job: Arc::new(Mutex::new(Job::default())),
             stop: Arc::new(AtomicBool::new(false)),
             child: Arc::new(Mutex::new(None)),
+            staged: Mutex::new(Default::default()),
+            cancel: Arc::new(AtomicBool::new(false)),
+            resume: Arc::new(AtomicBool::new(false)),
         })
         .register_asynchronous_uri_scheme_protocol("thumb", |ctx, request, responder| {
             let app = ctx.app_handle().clone();
@@ -707,7 +913,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             list_posts, post_detail, pick_root, publish, job, job_stop, mark_posted, unmark, open_text, open_folder,
             open_url, credits, x_check, x_status, x_save_client, x_login, ig_login, dm_detail, dm_pick, dm_edit,
-            dm_remove, dm_open, dm_send, update_check, update_install
+            dm_remove, dm_open, dm_send, update_check, update_install,
+            cosers_list, coser_save, coser_delete, new_post_info, stage_images, pick_images, create_post,
+            queue_start, queue_resume, queue_cancel
         ])
         .run(tauri::generate_context!())
         .expect("SNS 업로드 앱을 시작하지 못했습니다");

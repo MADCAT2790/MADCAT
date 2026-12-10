@@ -1,6 +1,6 @@
 [package]
 name = "snspost-app"
-version = "0.2.0"
+version = "0.3.0"
 description = "SNS 업로드: 게시물 폴더를 미리보고 X·인스타에 올리는 앱"
 edition = "2021"
 
