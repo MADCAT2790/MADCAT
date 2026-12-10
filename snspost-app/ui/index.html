@@ -182,6 +182,7 @@
   .cstable tr:hover td { background: #f7f9fc; }
   .cstable td.muted { color: var(--faint); }
   .chip:empty { display: none; }
+  .cstable td { overflow-wrap: anywhere; }
   .newnav { color: var(--accent); font-weight: 700; }
   .listbar { display: flex; gap: 6px; padding: 2px 16px 6px; align-items: center; }
   .listbar .linkbtn { font-size: 12px; }
@@ -829,7 +830,7 @@ function renderCosers() {
   $("#content").innerHTML = `
     <div class="card" style="overflow:auto">
       <div style="padding:12px;display:flex;gap:8px"><button class="go" id="cAdd" style="flex:none;border-radius:8px;padding:8px 14px;font-weight:700">＋ 사람 추가</button><input class="search" id="cq" placeholder="이름·아이디·메일로 찾기" value="${esc(state.cq)}" style="flex:1"></div>
-      ${list.length ? `<table class="dmtable cstable"><tr><th>이름</th><th>X</th><th>인스타</th><th>메일</th><th></th></tr>${rows}</table>`
+      ${list.length ? `<table class="dmtable cstable" style="table-layout:fixed;width:100%"><colgroup><col style="width:26%"><col style="width:22%"><col style="width:16%"><col><col style="width:112px"></colgroup><tr><th>이름</th><th>X</th><th>인스타</th><th>메일</th><th></th></tr>${rows}</table>`
         : `<div class="empty">${state.cosers.length ? "찾는 사람이 없습니다" : "<b>아직 아무도 없습니다</b>'＋ 사람 추가'로 넣거나, 게시물 화면의 '주소록에 추가'를 누르세요."}</div>`}
     </div>
     <div class="panel">
