@@ -171,6 +171,7 @@
   .dmtable .rm { display: block; margin-top: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--sub); border-radius: 6px; padding: 3px 8px; font-size: 12px; white-space: nowrap; }
   .dmtable .rm:hover { color: var(--bad); border-color: #f3c4c4; background: var(--bad-weak); }
   .content.dm { grid-template-columns: minmax(0, 1fr) 340px; }
+  .content.work { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; align-items: stretch; overflow: hidden; padding-bottom: 20px; gap: 12px; }
   .cs-row { display: grid; gap: 2px; padding: 9px 0; }
   .cs-row + .cs-row { border-top: 1px solid var(--line); }
   .cs-row .h { font-weight: 600; display: flex; gap: 8px; align-items: center; }
@@ -195,6 +196,31 @@
   .bkrow input, .bkrow select, .bkrow textarea { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; font: inherit; font-size: 13px; background: #fff; }
   .bkrow textarea { min-height: 260px; margin-top: 8px; line-height: 1.5; resize: vertical; }
   .bkrow .st { font-size: 12px; }
+  .wk { display: grid; grid-template-columns: minmax(340px, 1fr) minmax(420px, 1.15fr); gap: 16px; grid-column: 1 / -1; min-height: 0; }
+  .wk .col { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  .wk .chd { padding: 10px 14px; border-bottom: 1px solid var(--line); display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--sub); font-weight: 700; }
+  .wk .rows { overflow: auto; flex: 1; }
+  .wrow { display: grid; grid-template-columns: 18px 40px 1fr auto; gap: 10px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .wrow:hover { background: #f7f9fb; } .wrow.on { background: var(--accent-weak); }
+  .wrow .n { color: var(--faint); font-weight: 700; font-size: 12px; text-align: right; }
+  .wrow img { width: 40px; height: 50px; object-fit: cover; border-radius: 6px; background: #eee; }
+  .wrow .nm { min-width: 0; } .wrow .nm b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wrow .nm span { font-size: 11px; color: var(--sub); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wrow .tg { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; max-width: 210px; }
+  .wrow .ops { display: none; gap: 3px; } .wrow:hover .ops, .wrow.on .ops { display: flex; }
+  .ct { font-size: 11px; font-weight: 700; border-radius: 999px; padding: 2px 7px; background: #eef1f5; color: var(--sub); white-space: nowrap; }
+  .ct.ok { background: var(--ok-weak, #e7f6ec); color: var(--ok, #1a7f43); } .ct.wa { background: var(--warn-weak); color: var(--warn); } .ct.bad { background: var(--bad-weak); color: var(--bad); } .ct.ac { background: var(--accent-weak); color: var(--accent); }
+  .wdet { padding: 14px; overflow: auto; display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; }
+  .wdet > * { flex: none; }
+  .wdet label { align-content: start; }
+  .wdet input, .wdet select { height: 34px; }
+  .wdet .src { font-size: 12px; color: var(--sub); border: 1px dashed var(--line); border-radius: 8px; padding: 7px 10px; word-break: break-all; }
+  .wdet .phs { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); margin-top: 0; gap: 6px; }
+  .wdet .wg3 { display: grid; grid-template-columns: 1.1fr 1fr 1fr; gap: 6px; } .wdet .wg2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .wdet input, .wdet select, .wdet textarea { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; font: inherit; font-size: 13px; background: #fff; }
+  .wdet label { font-size: 11px; color: var(--sub); font-weight: 600; display: grid; gap: 3px; }
+  .wdet textarea.cap { min-height: 300px; line-height: 1.5; resize: vertical; }
+  .wfoot { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; }
   .newnav { color: var(--accent); font-weight: 700; }
   .listbar { display: flex; gap: 6px; padding: 2px 16px 6px; align-items: center; }
   .listbar .linkbtn { font-size: 12px; }
@@ -259,9 +285,8 @@
   <aside class="side">
     <div class="brand">SNS 업로드</div>
     <div class="root"><div class="path" id="rootPath">폴더를 골라 주세요</div><button class="linkbtn" id="pickRoot">변경</button></div>
-    <button class="dmnav newnav" id="bulkNav">＋ 여러 게시물 한꺼번에 만들기</button>
+    <button class="dmnav newnav" id="workNav">업로드 작업 <span class="chip" id="workCnt"></span></button>
     <button class="dmnav" id="newNav" style="color:var(--accent)">＋ 게시물 하나 만들기</button>
-    <button class="dmnav" id="queueNav">올릴 목록</button>
     <button class="dmnav" id="dmNav">X DM 보내기 <span class="chip">글만</span></button>
     <button class="dmnav" id="coserNav">코스어 주소록 <span class="chip" id="coserCnt"></span></button>
     <div class="listbar"><button class="linkbtn" id="postsPick" title="다른 곳에 있는 게시물 폴더를 목록에 불러옵니다(폴더는 옮기지 않음)">＋ 다른 폴더 불러오기</button><span style="flex:1"></span><button class="linkbtn" id="unhide" style="display:none;color:var(--sub)"></button></div>
@@ -349,7 +374,7 @@ function postMenu(p) {
   modal(`<h2>${esc(p.name)}</h2><div class="hint" style="word-break:break-all">${esc(p.path)}</div>
     <div class="menu">
       <button id="pmRename">이름 바꾸기<small>폴더 이름을 바꿉니다. 올림 기록은 그대로 따라갑니다.</small></button>
-      <button id="pmQueue">올릴 목록에 넣기<small>${["x", "instagram"].filter(k => !p.posted[k]).map(k => PLAT_KO[k]).join(", ") || "이미 모두 올림"}</small></button>
+      <button id="pmQueue">업로드 작업에 넣기<small>${["x", "instagram"].filter(k => !p.posted[k]).map(k => PLAT_KO[k]).join(", ") || "이미 모두 올림"}</small></button>
       <button id="pmOpen">폴더 열기</button>
       <button id="pmHide">목록에서 빼기<small>폴더는 그대로 두고 이 앱 목록에서만 안 보이게 합니다.</small></button>
       <button id="pmTrash" class="danger">휴지통으로 보내기<small>폴더와 안의 사진·글을 휴지통으로 옮깁니다. 휴지통에서 되살릴 수 있습니다.</small></button>
@@ -357,7 +382,7 @@ function postMenu(p) {
     <div class="btns" style="margin-top:16px"><button class="cancel" id="mNo">닫기</button></div>`);
   $("#mNo").onclick = closeModal;
   $("#pmOpen").onclick = () => { api("open_folder", { path: p.path }); closeModal(); };
-  $("#pmQueue").onclick = async () => { closeModal(); await queueLoad(); const n = queueAddPosts([p.path]); toast(n ? `올릴 목록에 ${n}건 넣었습니다` : "넣을 것이 없습니다(이미 올렸거나 목록에 있음)"); };
+  $("#pmQueue").onclick = async () => { closeModal(); await workLoad(); await workAddPaths([p.path], true); };
   $("#pmHide").onclick = async () => {
     await api("post_hide", { path: p.path });
     closeModal(); if (state.sel === p.path) { state.sel = null; $("#content").innerHTML = ""; $("#title").textContent = ""; }
@@ -373,9 +398,9 @@ function postMenu(p) {
       const r = await api("post_rename", { path: p.path, name: inp.value });
       if (!r.ok) { $("#rnErr").style.display = "flex"; $("#rnErr").textContent = r.error; return; }
       closeModal(); const wasSel = state.sel === p.path;
-      await loadPosts(); await queueLoad();
+      await loadPosts(); await workLoad();
       if (wasSel) { state.sel = r.path; renderList(); loadDetail(); }
-      if (state.mode === "queue") renderQueue();
+      if (state.mode === "work") workRefresh();
       toast("이름을 바꿨습니다");
     };
   };
@@ -388,7 +413,7 @@ function postMenu(p) {
       const r = await api("post_trash", { path: p.path });
       closeModal(); if (!r.ok) return toast(r.error);
       if (state.sel === p.path) { state.sel = null; $("#content").innerHTML = `<div class="empty" style="grid-column:1/-1"><b>휴지통으로 보냈습니다</b></div>`; $("#title").textContent = ""; }
-      await loadPosts(); await queueLoad(); if (state.mode === "queue") renderQueue();
+      await loadPosts(); if (state.mode === "work") workRefresh();
       toast("휴지통으로 보냈습니다");
     };
   };
@@ -680,7 +705,9 @@ function watchJob(title) {
 // ---------------- DM ----------------
 function setMode(m) {
   state.mode = m;
-  $("#content").classList.toggle("dm", m !== "post");
+  $("#content").classList.toggle("dm", m !== "post" && m !== "work");
+  $("#content").classList.toggle("work", m === "work");
+  $("#workNav").classList.toggle("sel", m === "work");
   $("#dmNav").classList.toggle("sel", m === "dm");
   $("#coserNav").classList.toggle("sel", m === "cosers");
   $("#seg").style.display = m !== "post" ? "none" : "";
@@ -901,7 +928,7 @@ const PLAT_KO = { x: "X", instagram: "인스타" };
 const postBy = path => state.posts.find(p => p.path === path);
 async function queueLoad() { const r = await api("queue_get"); state.queue = Array.isArray(r.items) ? r.items : []; updateQueueBadge(); }
 function queueSave() { api("queue_set", { items: state.queue }); updateQueueBadge(); }
-function updateQueueBadge() { $("#queueNav").innerHTML = `올릴 목록 <span class="chip">${state.queue.length ? state.queue.length + "건" : ""}</span>`; }
+function updateQueueBadge() { if ($("#queueNav")) $("#queueNav").innerHTML = `올릴 목록 <span class="chip">${state.queue.length ? state.queue.length + "건" : ""}</span>`; }
 function inQueue(path, plat) { return state.queue.some(q => q.path === path && q.platform === plat); }
 /** 게시물들을 올릴 목록 끝에 넣는다(아직 안 올린 플랫폼만). 넣은 건수 */
 function queueAddPosts(paths, plats = ["x", "instagram"]) {
@@ -910,87 +937,10 @@ function queueAddPosts(paths, plats = ["x", "instagram"]) {
   if (n) queueSave();
   return n;
 }
-$("#queueNav").onclick = async () => { setMode("queue"); await loadPosts(); await queueLoad(); renderQueue(); };
+
 function qItems() { return state.queue.map(q => ({ ...q, post: postBy(q.path) })); }
-function renderQueue() {
-  $("#title").textContent = "올릴 목록";
-  const q = state.q, items = qItems();
-  const rows = items.map((it, i) => {
-    const p = it.post;
-    const state_ = !p ? `<span class="chip" style="background:var(--bad-weak);color:var(--bad)">목록에 없는 폴더</span>` : p.posted[it.platform] ? `<span class="chip done">이미 올림</span>` : "";
-    return `<div class="qrow"><span class="n">${i + 1}</span>${p ? `<img src="${img(p.path, 120)}">` : `<img>`}
-      <div class="info"><b>${esc(p ? p.name : it.path.split(/[\\/]/).pop())}</b><span>${p && p.group ? esc(p.group) + " · " : ""}${p ? `사진 ${p.images}장` : ""}</span></div>
-      <span class="chip" style="${it.platform === "x" ? "background:#0f1419;color:#fff" : "background:#fde7f1;color:var(--ig)"}">${PLAT_KO[it.platform]}</span>${state_}
-      <div class="ops"><button class="mini-btn" data-up="${i}" ${i ? "" : "disabled"} title="위로">▲</button><button class="mini-btn" data-down="${i}" ${i < items.length - 1 ? "" : "disabled"} title="아래로">▼</button><button class="mini-btn" data-del="${i}" title="목록에서 빼기">✕</button></div></div>`;
-  }).join("");
-  const ready = items.filter(it => it.post && !it.post.posted[it.platform]);
-  const nIg = ready.filter(i => i.platform === "instagram").length;
-  const gaps = [[0, "바로바로"], [30, "30초"], [60, "1분"], [180, "3분"], [300, "5분"], [600, "10분"], [1800, "30분"]];
-  $("#content").innerHTML = `
-    <div class="card" style="overflow:auto">
-      <div style="padding:12px;display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line)">
-        <button class="go" id="qAdd" style="border-radius:8px;padding:8px 14px;font-weight:700">＋ 게시물 넣기</button>
-        <button class="ghost" id="qImport" style="flex:none">다른 폴더에서 불러와 넣기</button>
-        <span style="flex:1"></span>
-        ${items.some(it => !it.post || it.post.posted[it.platform]) ? `<button class="ghost" id="qClean" style="flex:none">올린 것·없는 것 빼기</button>` : ""}
-        ${items.length ? `<button class="ghost" id="qClear" style="flex:none;color:var(--bad)">모두 비우기</button>` : ""}
-      </div>
-      ${items.length ? rows : `<div class="empty"><b>올릴 목록이 비어 있습니다</b>'게시물 넣기'로 고르거나, 게시물 폴더를 이 창에 끌어다 놓으세요.<br>왼쪽 목록의 ⋯ 메뉴에서도 넣을 수 있습니다.</div>`}
-    </div>
-    <div class="panel">
-      <div class="box"><h3>올릴 것</h3><div class="num">${ready.length}<small> 건</small></div>
-        <div class="hint">목록 순서대로 올립니다. ▲▼로 순서를 바꾸세요. 하나라도 실패하면 거기서 멈춥니다. 목록은 앱을 꺼도 남습니다.</div></div>
-      <div class="box"><h3>설정</h3>
-        <div class="opt"><div><div class="t">게시 간격</div><div class="d">한 건 올리고 다음 건까지 기다리는 시간</div></div>
-          <select id="qGap" style="width:auto;border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit">${gaps.map(([v, t]) => `<option value="${v}" ${q.gap === v ? "selected" : ""}>${t}</option>`).join("")}</select></div>
-        <div class="opt"><div><div class="t">첫 게시 뒤 멈추고 확인</div><div class="d">첫 건이 잘 올라갔는지 보고 '계속'을 눌러야 이어 갑니다</div></div>
-          <label class="switch"><input type="checkbox" id="qPause" ${q.pauseFirst ? "checked" : ""}><span></span></label></div>
-        ${nIg ? `<div class="opt"><div><div class="t">인스타 공유는 내가 직접 누름</div><div class="d">켜 두면 인스타 건마다 웨일 창에서 '공유하기'를 직접 눌러야 다음으로 넘어갑니다</div></div>
-          <label class="switch"><input type="checkbox" id="qManual" ${state.manual ? "checked" : ""}><span></span></label></div>
-        <div class="opt"><div><div class="t">인스타 비율</div><div class="d">모든 인스타 건에 같게 적용</div></div>
-          <div class="mini" id="qFit">${[["original", "원본"], ["1:1", "1:1"], ["4:5", "4:5"]].map(([f, t]) => `<button data-f="${f}" class="${state.fit === f ? "on" : ""}">${t}</button>`).join("")}</div></div>` : ""}
-      </div>
-      <div class="actions"><button class="primary" id="qGo" ${ready.length ? "" : "disabled"}>${ready.length}건 차례로 올리기</button></div>
-    </div>`;
-  const mv = (i, j) => { [state.queue[i], state.queue[j]] = [state.queue[j], state.queue[i]]; queueSave(); renderQueue(); };
-  document.querySelectorAll("[data-up]").forEach(b => b.onclick = () => mv(+b.dataset.up, +b.dataset.up - 1));
-  document.querySelectorAll("[data-down]").forEach(b => b.onclick = () => mv(+b.dataset.down, +b.dataset.down + 1));
-  document.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { state.queue.splice(+b.dataset.del, 1); queueSave(); renderQueue(); });
-  $("#qAdd").onclick = queueAddDialog;
-  $("#qImport").onclick = async () => { const added = await pickPosts(); const n = queueAddPosts(added); if (added.length) toast(`올릴 목록에 ${n}건 넣었습니다`); renderQueue(); };
-  if ($("#qClean")) $("#qClean").onclick = () => { state.queue = state.queue.filter(it => { const p = postBy(it.path); return p && !p.posted[it.platform]; }); queueSave(); renderQueue(); };
-  if ($("#qClear")) $("#qClear").onclick = () => {
-    modal(`<h2>올릴 목록을 모두 비울까요?</h2><div class="hint">게시물 폴더는 그대로 남습니다.</div><div class="btns" style="margin-top:16px"><button class="cancel" id="mNo">취소</button><button class="go" id="mGo">비우기</button></div>`);
-    $("#mNo").onclick = closeModal; $("#mGo").onclick = () => { state.queue = []; queueSave(); closeModal(); renderQueue(); };
-  };
-  $("#qGap").onchange = e => { q.gap = +e.target.value; };
-  $("#qPause").onchange = e => { q.pauseFirst = e.target.checked; };
-  if ($("#qManual")) $("#qManual").onchange = e => { state.manual = e.target.checked; };
-  document.querySelectorAll("#qFit button").forEach(b => b.onclick = () => { state.fit = b.dataset.f; renderQueue(); });
-  $("#qGo").onclick = queueConfirm;
-}
-function queueAddDialog() {
-  const sel = {};
-  const avail = state.posts.filter(p => ["x", "instagram"].some(k => !p.posted[k] && !inQueue(p.path, k)));
-  const row = p => `<div><span class="nm"><b>${esc(p.name)}</b>${p.group ? ` <span class="hint">${esc(p.group)}</span>` : ""}</span>
-    ${["x", "instagram"].map(k => p.posted[k] ? `<span class="chip done">${PLAT_KO[k]} 올림</span>` : inQueue(p.path, k) ? `<span class="chip">${PLAT_KO[k]} 넣음</span>`
-      : `<label style="display:inline-flex;gap:4px;align-items:center;font-size:13px;font-weight:600"><input type="checkbox" data-ap="${esc(p.path)}" data-pl="${k}">${PLAT_KO[k]}</label>`).join("")}</div>`;
-  modal(`<h2>올릴 목록에 넣기</h2><div class="hint">넣을 게시물과 플랫폼을 체크하세요.</div>
-    <div style="display:flex;gap:6px;margin-top:10px"><button class="mini-btn" id="aAllX">안 올린 X 모두</button><button class="mini-btn" id="aAllI">안 올린 인스타 모두</button></div>
-    <div class="qres" style="max-height:380px;overflow:auto">${avail.length ? avail.map(row).join("") : `<div class="hint" style="padding:16px">넣을 게시물이 없습니다. 모두 올렸거나 이미 목록에 있습니다.</div>`}</div>
-    <div class="btns" style="margin-top:16px"><button class="cancel" id="aImp" style="margin-right:auto">다른 폴더 불러오기</button><button class="cancel" id="mNo">닫기</button><button class="go" id="mGo">넣기</button></div>`, 600);
-  const all = k => document.querySelectorAll(`input[data-pl="${k}"]`).forEach(c => c.checked = true);
-  $("#aAllX").onclick = () => all("x"); $("#aAllI").onclick = () => all("instagram");
-  $("#mNo").onclick = closeModal;
-  $("#aImp").onclick = async () => { closeModal(); await pickPosts(); queueAddDialog(); };
-  $("#mGo").onclick = () => {
-    let n = 0;
-    state.posts.forEach(p => ["x", "instagram"].forEach(k => { const c = document.querySelector(`input[data-ap="${CSS.escape(p.path)}"][data-pl="${k}"]`); if (c && c.checked) { state.queue.push({ path: p.path, platform: k }); n++; } }));
-    queueSave(); closeModal(); renderQueue(); toast(`${n}건 넣었습니다`);
-  };
-}
-async function queueConfirm() {
-  const items = qItems().filter(it => it.post && !it.post.posted[it.platform]);
+async function queueConfirm(given) {
+  const items = (given || qItems()).filter(it => it.post && !it.post.posted[it.platform]);
   modal(`<h2><span class="spinner"></span>게시물 확인하는 중</h2><div class="hint">글자 수·사진·확인 코드를 하나씩 봅니다.</div>`);
   const checked = [];
   for (const it of items) {
@@ -1049,7 +999,7 @@ function watchQueue() {
       closeModal();
       const done = (r.results || []).filter(x => x.status !== "fail");
       state.queue = state.queue.filter(q => !done.some(d => d.path === q.path && d.platform === q.platform)); queueSave();
-      await loadPosts(); if (state.mode === "queue") renderQueue();
+      await loadPosts(); if (state.mode === "work") workRefresh();
     };
     loadCredits();
   };
@@ -1294,225 +1244,288 @@ async function npCreate() {
     state.sel = r.path; state.slide = 0; renderList(); loadDetail();
   };
 }
-// ---------------- 여러 게시물 한꺼번에 만들기 ----------------
-state.bk = null;
-function lastFill(f, g) {
-  if (!g) return;
-  const paras = t => (t || "").split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
-  const tags = t => { const p = paras(t); const last = p[p.length - 1] || ""; return /^#/.test(last) ? last : ""; };
-  const x = paras(g.last_x);
-  if (x.length) {
-    const top = x[0].split("\n");
-    if (!f.event && top.length > 1) f.event = top[0].trim();
-    const head = top[top.length - 1];
-    if (!f.work && head.includes(" — ")) f.work = head.split(" — ")[0].trim();
+// ---------------- 업로드 작업 ----------------
+// 사진만 든 폴더를 불러와 코스어·캐릭터를 읽고, Claude로 글을 채워 그 폴더에 글.txt 로 저장, 순서대로 올린다.
+state.w = { items: [], sel: -1, ai: false, stop: false, showDone: false };
+const W_KEEP = ["path", "coser", "coserName", "charKo", "charEn", "jp", "kr", "xtags", "igtags", "plats", "edited", "ai"];
+const MAXPH = 20;
+function wf() { try { return JSON.parse(localStorage.getItem("wf") || "{}"); } catch { return {}; } }
+function wfSave(f) { localStorage.setItem("wf", JSON.stringify(f)); }
+function workSave() { api("work_set", { items: state.w.items.map(it => { const o = {}; W_KEEP.forEach(k => { if (it[k] !== undefined) o[k] = it[k]; }); return o; }) }); workBadge(); }
+function workBadge() { const n = state.w.items.filter(it => !wDone(it)).length; $("#workCnt").textContent = n ? n + "개" : ""; }
+async function workLoad() {
+  const r = await api("work_get");
+  const saved = Array.isArray(r.items) ? r.items : [];
+  if (!saved.length) { state.w.items = []; return workBadge(); }
+  const info = await api("work_info", { paths: saved.map(i => i.path) });
+  state.w.items = saved.map((it, i) => ({ plats: { x: true, instagram: true }, ...it, info: info.items[i] }));
+  workBadge();
+}
+async function workRefresh() {
+  if (!state.w.items.length) return renderWork();
+  const info = await api("work_info", { paths: state.w.items.map(i => i.path) });
+  state.w.items.forEach((it, i) => it.info = info.items[i]);
+  renderWork();
+}
+function coserByName(n) { n = (n || "").trim().toLowerCase(); return n ? state.cosers.find(c => c.name.toLowerCase() === n || (c.x || "").toLowerCase() === n || (c.instagram || "").toLowerCase() === n) : null; }
+/** 폴더 이름 "번호_코스어_캐릭터" 또는 "코스어_캐릭터" 읽기 */
+function parseFolderName(name) {
+  const rest = name.replace(/^\d{1,3}[_.\s-]+/, "").trim();
+  const parts = rest.split("_").map(x => x.trim()).filter(Boolean);
+  if (parts.length >= 2) {
+    const c = coserByName(parts[0]);
+    return { coser: c ? c.id : "", coserName: parts[0], charKo: parts.slice(1).join(" ") };
   }
-  if (!f.xtags) f.xtags = tags(g.last_x);
-  if (!f.igtags) f.igtags = tags(g.last_ig);
+  const hit = state.cosers.filter(c => c.name && rest.includes(c.name)).sort((a, b) => b.name.length - a.name.length)[0];
+  if (hit) return { coser: hit.id, coserName: hit.name, charKo: rest.replace(hit.name, "").replace(/^[\s_-]+|[\s_-]+$/g, "") };
+  return { coser: "", coserName: "", charKo: rest };
 }
-function bkGuess(src) {
-  const cs = state.cosers.filter(c => c.name && src.includes(c.name)).sort((a, b) => b.name.length - a.name.length);
-  const c = cs[0];
-  let ch = src.replace(/^\d{1,3}[_\s.-]+/, "");
-  if (c) ch = ch.replace(c.name, "");
-  ch = ch.replace(/^[_\s.-]+|[_\s.-]+$/g, "").replace(/_/g, " ");
-  return { coser: c ? c.id : "", charKo: src === "낱장 사진" ? "" : ch };
-}
-async function openBulk(paths) {
-  setMode("bulk");
-  $("#title").textContent = "여러 게시물 한꺼번에 만들기";
-  const info = await api("new_post_info");
-  if (!info.ok) { $("#content").innerHTML = `<div class="empty" style="grid-column:1/-1"><b>만들 수 없습니다</b>${esc(info.error || "")}</div>`; return; }
-  if (!state.cosers.length) await loadCosers();
-  if (!state.bk) {
-    const saved = npSaved();
-    state.bk = { f: { group: saved.group || "", event: saved.event || "", work: saved.work || "", xtags: "", igtags: "" }, rows: [], toQueue: true };
-  }
-  const bk = state.bk;
-  bk.groups = info.groups;
-  if (!info.groups.some(g => g.path === bk.f.group)) bk.f.group = (info.groups.slice().reverse().find(g => g.posts > 0) || info.groups[info.groups.length - 1]).path;
-  lastFill(bk.f, info.groups.find(g => g.path === bk.f.group));
-  renderBulk();
-  if (paths && paths.length) bkAdd(await api("stage_groups", { paths }));
-}
-function bkAdd(r) {
-  const gs = (r && r.groups) || [];
-  if (!gs.length) return toast("사진이 든 폴더를 찾지 못했습니다");
-  const have = new Set(state.bk.rows.flatMap(x => x.images.map(i => i.path)));
+async function workAddPaths(paths, open) { workAddScan(await api("work_scan", { paths }), open); }
+function workAddScan(r, open) {
+  const items = (r && r.items) || [];
+  if (!items.length) return toast(r && r.loose ? "사진 파일 말고 사진이 든 폴더를 놓아 주세요" : "사진이 든 폴더를 찾지 못했습니다");
   let n = 0;
-  gs.forEach(g => {
-    const ims = g.images.filter(i => !have.has(i.path));
-    if (!ims.length) return;
-    state.bk.rows.push({ src: g.name, images: ims, ...bkGuess(g.name), charEn: "", jp: "", kr: "", xtags: "", igtags: "", text: null, open: false, status: "" });
+  items.forEach(info => {
+    if (state.w.items.some(x => x.path === info.path)) return;
+    state.w.items.push({ path: info.path, ...parseFolderName(info.name), charEn: "", jp: "", kr: "", xtags: "", igtags: "", plats: { x: !info.posted.x, instagram: !info.posted.instagram }, edited: info.has_text, ai: info.has_text, info });
     n++;
   });
-  renderBulk(); toast(n ? `게시물 ${n}개로 나눴습니다` : "이미 넣은 사진입니다");
+  workSave();
+  if (state.mode !== "work") { setMode("work"); }
+  if (state.w.sel < 0 && state.w.items.length) state.w.sel = state.w.items.length - n;
+  renderWork();
+  toast(n ? `게시물 ${n}개를 불러왔습니다${r.loose ? ` (낱장 사진 ${r.loose}개는 건너뜀)` : ""}` : "이미 목록에 있는 폴더입니다");
+  if (n) workAiRun();
 }
-function bkF(row) {
-  const f = state.bk.f;
-  return { event: f.event, work: f.work, coser: row.coser, charEn: row.charEn, jp: row.jp, kr: row.kr, xtags: row.xtags || f.xtags, igtags: row.igtags || f.igtags };
+function wPosted(it) { const p = (it.info && it.info.posted) || {}; return p; }
+function wDone(it) { const p = wPosted(it); return ["x", "instagram"].every(k => !it.plats[k] || p[k]); }
+function wF(it) { const f = wf(); return { event: f.event || "", work: f.work || "", coser: it.coser, charEn: it.charEn, jp: it.jp, kr: it.kr, xtags: it.xtags || f.xtags || "", igtags: it.igtags || f.igtags || "" }; }
+function wText(it) { return it.edited ? (it.info && it.info.text) || "" : npText(wF(it)); }
+function wHasText(it) { return !!(it.info && it.info.has_text); }
+function wState(it) {
+  const t = [], info = it.info || {};
+  if (!info.exists) return [`<span class="ct bad">폴더 없음</span>`];
+  const p = wPosted(it);
+  t.push(`<span class="ct ${info.count > MAXPH ? "bad" : ""}">${info.count}/${MAXPH}장${info.count > MAXPH ? " 넘음" : ""}</span>`);
+  if (state.w.aiCur === it.path) t.push(`<span class="ct ac">Claude 찾는 중…</span>`);
+  else if (!wHasText(it) && !it.ai && (it.charKo || it.charEn)) t.push(`<span class="ct">${state.w.ai ? "차례 기다림" : "글 없음"}</span>`);
+  else if (!wHasText(it)) t.push(`<span class="ct wa">${it.charKo || it.charEn ? "글 없음" : "캐릭터 적기"}</span>`);
+  else t.push(`<span class="ct ok">글 준비</span>`);
+  if (!it.coser) t.push(`<span class="ct wa">${it.coserName ? "주소록에 없음" : "코스어 고르기"}</span>`);
+  if (it.aiErr) t.push(`<span class="ct bad">Claude 실패</span>`);
+  ["x", "instagram"].forEach(k => { if (p[k]) t.push(`<span class="ct ok">${PLAT_KO[k]} 올림</span>`); });
+  return t;
 }
-function bkText(row) { return row.text !== null ? row.text : npText(bkF(row)); }
-function bkName(row, i) {
-  const g = state.bk.groups.find(g => g.path === state.bk.f.group), c = state.cosers.find(x => x.id === row.coser);
-  return [g ? g.next + i : "", c ? c.name : "", row.charKo.trim()].filter(Boolean).join("_");
-}
-function renderBulk() {
-  const bk = state.bk, f = bk.f;
-  const opt = row => `<option value="">코스어 고르기</option>${state.cosers.map(c => `<option value="${c.id}" ${c.id === row.coser ? "selected" : ""}>${esc(c.name)}${c.x ? " · @" + esc(c.x) : ""}</option>`).join("")}<option value="__new">＋ 주소록에 사람 추가…</option>`;
-  const rows = bk.rows.map((r, i) => {
-    const sec = npSections(bkText(r)), xw = sec.x !== undefined ? xWeight(sec.x) : 0;
-    const st = r.status === "ai" ? `<span class="chip">Claude 찾는 중…</span>` : r.status === "done" ? `<span class="chip done">만듦</span>` : r.status ? `<span class="chip" style="background:var(--bad-weak);color:var(--bad)">${esc(r.status)}</span>` : "";
-    return `<div class="bkrow" data-r="${i}">
-      <div class="hd"><span class="chip">${i + 1}</span><b title="${esc(r.src)}">${esc(bkName(r, i) || r.src)}</b>${st}
-        <span class="st" style="color:${xw > 280 ? "var(--bad)" : "var(--sub)"}">X ${xw}/280</span>
-        <button class="mini-btn" data-bup="${i}" ${i ? "" : "disabled"}>▲</button><button class="mini-btn" data-bdn="${i}" ${i < bk.rows.length - 1 ? "" : "disabled"}>▼</button><button class="mini-btn" data-bdel="${i}" title="이 게시물 빼기">✕</button></div>
-      <div class="strip">${r.images.slice(0, 9).map((im, j) => `<img src="${img(im.path, 140)}" data-bimg="${i}:${j}">`).join("")}${r.images.length > 9 ? `<div class="more">+${r.images.length - 9}</div>` : ""}<div class="more" style="width:auto;padding:0 10px">${r.images.length}장</div></div>
-      <div class="flds"><select data-k="coser">${opt(r)}</select><input data-k="charKo" value="${esc(r.charKo)}" placeholder="캐릭터 (한글, 폴더 이름용)"><input data-k="charEn" value="${esc(r.charEn)}" placeholder="캐릭터 (영문)"></div>
-      <div class="flds two"><input data-k="jp" value="${esc(r.jp)}" placeholder="대사 (일본어)"><input data-k="kr" value="${esc(r.kr)}" placeholder="대사 (한국어)"></div>
-      <div style="display:flex;gap:6px;margin-top:8px"><button class="mini-btn" data-bai="${i}">Claude로 대사·해시태그</button><button class="mini-btn" data-bopen="${i}">${r.open ? "글 접기" : "글 보기·고치기"}</button><button class="mini-btn" data-bph="${i}">사진 순서·빼기</button>${r.text !== null ? `<span class="hint" style="align-self:center">글을 직접 고침 · <a href="#" data-breset="${i}">칸 내용으로 다시</a></span>` : ""}</div>
-      ${r.open ? `<textarea data-btext="${i}" spellcheck="false">${esc(bkText(r))}</textarea>` : ""}
-    </div>`;
-  }).join("");
-  const ready = bk.rows.filter(r => r.status !== "done");
-  $("#content").innerHTML = `
-    <div class="card" style="overflow:auto">
-      <div style="padding:12px;display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line)">
-        <button class="go" id="bkPick" style="border-radius:8px;padding:8px 14px;font-weight:700">＋ 사진 폴더 고르기</button>
-        <span class="hint" style="align-self:center">폴더 하나가 게시물 하나가 됩니다. 폴더 여러 개나 그 위 폴더를 끌어다 놓아도 됩니다.</span>
-        <span style="flex:1"></span>${bk.rows.length ? `<button class="ghost" id="bkClear" style="flex:none;color:var(--bad)">모두 비우기</button>` : ""}
-      </div>
-      ${bk.rows.length ? rows : `<div class="empty"><b>사진 폴더들을 이 창에 끌어다 놓으세요</b>코스어·캐릭터별로 나눠 둔 폴더를 한꺼번에 놓으면 폴더마다 게시물 하나씩 만듭니다.<br>폴더 이름에 주소록 이름이 있으면 코스어를 알아서 고르고, 나머지는 캐릭터 칸에 넣습니다.<br>원본 사진은 그대로 두고 복사합니다.</div>`}
-    </div>
-    <div class="panel np">
-      <div class="box form"><h3>모든 게시물 공통</h3>
-        <label>행사 폴더<select id="bk_group">${bk.groups.map(g => `<option value="${esc(g.path)}" ${g.path === f.group ? "selected" : ""}>${esc(g.name)} (다음 번호 ${g.next})</option>`).join("")}<option value="__newgroup">＋ 새 행사 폴더 만들기…</option></select></label>
-        <label>행사 (X 첫 줄)<input type="text" id="bk_event" value="${esc(f.event)}" placeholder="예: AGF 2026"></label>
-        <label>작품 (영문)<input type="text" id="bk_work" value="${esc(f.work)}" placeholder="예: Fate/Grand Order"></label>
-        <label>X 해시태그 기본값<textarea id="bk_xtags" placeholder="#AGF2026 #FGOコスプレ">${esc(f.xtags)}</textarea></label>
-        <label>인스타 해시태그 기본값<textarea id="bk_igtags">${esc(f.igtags)}</textarea></label>
-        <div class="hint">게시물마다 Claude로 찾으면 그 게시물 해시태그로 바뀝니다.</div>
-      </div>
-      <div class="box"><h3>만들 게시물</h3><div class="num">${ready.length}<small> 개</small></div>
-        <div class="opt"><div><div class="t">만든 뒤 올릴 목록에 넣기</div><div class="d">X·인스타 둘 다 넣습니다</div></div><label class="switch"><input type="checkbox" id="bkQ" ${bk.toQueue ? "checked" : ""}><span></span></label></div></div>
-      <div class="actions">
-        <button class="ghost" id="bkAiAll" ${ready.length ? "" : "disabled"} style="width:100%;padding:10px;font-weight:700;color:var(--accent);border-color:#cfdcfb;background:var(--accent-weak)">대사 빈 게시물 모두 Claude로 채우기</button>
-        <button class="primary" id="bkGo" style="background:var(--accent);margin-top:8px" ${ready.length ? "" : "disabled"}>${ready.length}개 한꺼번에 만들기</button></div>
-    </div>`;
-  const setF = k => e => { f[k] = e.target.value; const sv = JSON.parse(localStorage.getItem("np") || "{}"); if (NP_KEEP.includes(k)) { sv[k] = f[k]; localStorage.setItem("np", JSON.stringify(sv)); } };
-  ["event", "work", "xtags", "igtags"].forEach(k => $("#bk_" + k).oninput = setF(k));
-  $("#bk_group").onchange = e => {
-    if (e.target.value === "__newgroup") { e.target.value = f.group; return newGroup(async r => { f.group = r.path; if (r.root_changed) await loadPosts(); openBulk(); }); }
-    f.group = e.target.value; setF("group")(e); lastFill(f, bk.groups.find(g => g.path === f.group)); renderBulk();
-  };
-  $("#bkQ").onchange = e => bk.toQueue = e.target.checked;
-  $("#bkPick").onclick = async () => { toast("폴더 고르는 창이 떴습니다"); bkAdd(await api("pick_groups")); };
-  if ($("#bkClear")) $("#bkClear").onclick = () => { bk.rows = []; renderBulk(); };
-  document.querySelectorAll(".bkrow").forEach(el => {
-    const r = bk.rows[+el.dataset.r];
-    el.querySelectorAll("[data-k]").forEach(inp => {
-      const k = inp.dataset.k;
-      inp.oninput = inp.onchange = () => {
-        if (k === "coser" && inp.value === "__new") { inp.value = r.coser; const before = new Set(state.cosers.map(c => c.id)); return coserForm({}, async () => { await loadCosers(); r.coser = (state.cosers.find(c => !before.has(c.id)) || {}).id || r.coser; renderBulk(); }); }
-        r[k] = inp.value;
-        const b = el.querySelector(".hd b"); b.textContent = bkName(r, +el.dataset.r) || r.src;
-        const ta = el.querySelector("textarea"); if (ta && r.text === null) ta.value = bkText(r);
-      };
-    });
-  });
-  const mv = (i, j) => { [bk.rows[i], bk.rows[j]] = [bk.rows[j], bk.rows[i]]; renderBulk(); };
-  document.querySelectorAll("[data-bup]").forEach(b => b.onclick = () => mv(+b.dataset.bup, +b.dataset.bup - 1));
-  document.querySelectorAll("[data-bdn]").forEach(b => b.onclick = () => mv(+b.dataset.bdn, +b.dataset.bdn + 1));
-  document.querySelectorAll("[data-bdel]").forEach(b => b.onclick = () => { bk.rows.splice(+b.dataset.bdel, 1); renderBulk(); });
-  document.querySelectorAll("[data-bopen]").forEach(b => b.onclick = () => { const r = bk.rows[+b.dataset.bopen]; r.open = !r.open; renderBulk(); });
-  document.querySelectorAll("[data-btext]").forEach(t => t.oninput = () => { bk.rows[+t.dataset.btext].text = t.value; });
-  document.querySelectorAll("[data-breset]").forEach(a => a.onclick = e => { e.preventDefault(); bk.rows[+a.dataset.breset].text = null; renderBulk(); });
-  document.querySelectorAll("[data-bai]").forEach(b => b.onclick = async () => { const r = bk.rows[+b.dataset.bai]; if (!r.charKo.trim() && !r.charEn.trim()) return toast("캐릭터 이름을 먼저 적어 주세요"); await bkAi(r); renderBulk(); });
-  document.querySelectorAll("[data-bph]").forEach(b => b.onclick = () => bkPhotos(bk.rows[+b.dataset.bph]));
-  document.querySelectorAll("[data-bimg]").forEach(im => im.onclick = () => { const [i, j] = im.dataset.bimg.split(":").map(Number); const r = bk.rows[i]; lb.src = r.images; lbShow(j); });
-  $("#bkAiAll").onclick = bkAiAll;
-  $("#bkGo").onclick = bkCreate;
-}
-function bkPhotos(r) {
-  const draw = () => {
-    modal(`<h2>사진 순서·빼기 <span class="hint">${r.images.length}장</span></h2>
-      <div class="phs" style="max-height:480px;overflow:auto">${r.images.map((im, i) => `<div class="ph"><img src="${img(im.path, 240)}"><span class="no">${i + 1}</span>
-        <div class="tools" style="opacity:1"><button data-pm="${i}" data-d="-1">‹</button><button data-pr="${i}">✕</button><button data-pm="${i}" data-d="1">›</button></div></div>`).join("")}</div>
-      <div class="hint" style="margin-top:8px">✕는 이 게시물에서만 빼고, 원본 사진은 그대로 둡니다.</div>
-      <div class="btns" style="margin-top:12px"><button class="go" id="mNo">다 했어요</button></div>`, 760);
-    $("#mNo").onclick = () => { closeModal(); renderBulk(); };
-    document.querySelectorAll("[data-pm]").forEach(b => b.onclick = () => { const i = +b.dataset.pm, j = i + +b.dataset.d; if (j < 0 || j >= r.images.length) return; [r.images[i], r.images[j]] = [r.images[j], r.images[i]]; draw(); });
-    document.querySelectorAll("[data-pr]").forEach(b => b.onclick = () => { r.images.splice(+b.dataset.pr, 1); draw(); });
-  };
-  draw();
-}
-async function bkAi(r) {
-  const f = state.bk.f;
-  r.status = "ai";
-  const res = await api("caption_find", { input: { work: f.work, char_ko: r.charKo, char_en: r.charEn, event: f.event, style: f.igtags, wish: "" } });
-  if (!res.ok) { r.status = "Claude 실패"; return false; }
-  const x = res.result, lines = x.lines || [];
-  const l = lines.find(l => l.confidence === "확인됨") || lines[0];
-  if (l) { r.jp = l.jp; r.kr = l.kr; }
-  if (!r.charEn && x.char_en) r.charEn = x.char_en;
-  if (x.xtags) r.xtags = x.xtags;
-  if (x.igtags) r.igtags = x.igtags;
-  r.status = l && l.confidence !== "확인됨" ? "대사 원문 확인 못 함" : "";
+function wReady(it) { return it.info && it.info.exists && wHasText(it) && it.coser && it.info.count && it.info.count <= MAXPH && ["x", "instagram"].some(k => it.plats[k] && !wPosted(it)[k]); }
+async function wSaveText(it) {
+  const text = it.edited ? it.info.text : npText(wF(it));
+  const r = await api("text_save", { path: it.path, platform: "x", text });
+  if (!r.ok) { toast(r.error); return false; }
+  it.info.text = text; it.info.has_text = !!text.trim();
   return true;
 }
-async function bkAiAll() {
-  const todo = state.bk.rows.filter(r => r.status !== "done" && !r.jp && (r.charKo.trim() || r.charEn.trim()));
-  if (!todo.length) return toast("채울 게시물이 없습니다(캐릭터 이름이 있고 대사가 빈 것만 채웁니다)");
-  let stop = false, done = 0;
-  const t0 = Date.now();
-  const show = () => { modal(`<h2><span class="spinner"></span>Claude가 대사를 찾는 중 (${done}/${todo.length})</h2><div class="hint">게시물 하나에 1분쯤 걸립니다. 지금까지 ${Math.round((Date.now() - t0) / 1000)}초.</div>
-    <div class="btns" style="margin-top:16px"><button class="cancel" id="mNo">지금 것만 끝내고 멈추기</button></div>`); $("#mNo").onclick = () => { stop = true; $("#mNo").textContent = "멈추는 중…"; }; };
-  show();
-  const timer = setInterval(() => { const h = document.querySelector("#modal .hint"); if (h) h.textContent = `게시물 하나에 1분쯤 걸립니다. 지금까지 ${Math.round((Date.now() - t0) / 1000)}초.`; }, 1000);
-  for (const r of todo) { if (stop) break; await bkAi(r); done++; if (!stop) show(); }
-  clearInterval(timer); closeModal(); renderBulk();
-  toast(`${done}개를 채웠습니다. 대사와 출처를 한 번씩 확인해 주세요`);
+let wTimer = null;
+function wSaveSoon(it) { clearTimeout(wTimer); wTimer = setTimeout(async () => { if (wHasText(it) || it.edited || it.jp || it.ai) await wSaveText(it); workSave(); wUpdateRow(it); }, 600); }
+async function openWork() {
+  setMode("work");
+  $("#title").textContent = "업로드 작업";
+  if (!state.cosers.length) await loadCosers();
+  await workLoad();
+  const f = wf();
+  if (!f.event && !f.work && !f.xtags) {  // 처음이면 게시물 폴더의 최근 글에서 공통값을 가져온다
+    const info = await api("new_post_info");
+    if (info.ok) { const g = info.groups.slice().reverse().find(g => g.last_x || g.last_ig); if (g) { const t = {}; const paras = x => (x || "").split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
+      const x = paras(g.last_x); if (x.length) { const top = x[0].split("\n"); if (top.length > 1) t.event = top[0].trim(); const h = top[top.length - 1]; if (h.includes(" — ")) t.work = h.split(" — ")[0].trim(); }
+      const tags = s => { const p = paras(s); const l = p[p.length - 1] || ""; return /^#/.test(l) ? l : ""; }; t.xtags = tags(g.last_x); t.igtags = tags(g.last_ig); wfSave({ ...f, ...t }); } }
+  }
+  if (state.w.sel >= state.w.items.length) state.w.sel = state.w.items.length - 1;
+  if (state.w.sel < 0 && state.w.items.length) state.w.sel = Math.max(0, state.w.items.findIndex(it => !wDone(it)));
+  renderWork();
 }
-async function bkCreate() {
-  const bk = state.bk, g = bk.groups.find(g => g.path === bk.f.group);
-  const rows = bk.rows.filter(r => r.status !== "done");
-  const names = rows.map(r => bkName(r, bk.rows.indexOf(r) - bk.rows.filter((x, k) => k < bk.rows.indexOf(r) && x.status === "done").length));
-  const bad = rows.map((r, i) => !r.coser ? `${i + 1}번: 코스어를 골라 주세요` : !r.charKo.trim() ? `${i + 1}번: 캐릭터 이름을 적어 주세요` : xWeight(npSections(bkText(r)).x || "") > 280 ? `${i + 1}번: X 글이 280자를 넘습니다` : "").filter(Boolean);
-  if (bad.length) { modal(`<h2>먼저 채워 주세요</h2><div class="msg bad" style="white-space:pre-wrap">${esc(bad.join("\n"))}</div><div class="btns" style="margin-top:16px"><button class="go" id="mNo">확인</button></div>`); $("#mNo").onclick = closeModal; return; }
-  modal(`<h2>${rows.length}개를 만들까요?</h2><div class="hint">${esc(g ? g.name : "")} 안에 만듭니다. 사진은 복사하고 원본은 그대로 둡니다.</div>
-    <div class="qres" style="max-height:320px;overflow:auto">${rows.map((r, i) => `<div><span class="nm"><b>${esc(names[i])}</b></span><span class="hint">사진 ${r.images.length}장</span></div>`).join("")}</div>
-    ${bk.toQueue ? `<div class="hint" style="margin-top:8px">만든 뒤 올릴 목록에 넣습니다. 실제 게시는 올릴 목록에서 따로 누를 때만 합니다.</div>` : ""}
-    <div class="btns" style="margin-top:16px"><button class="cancel" id="mNo">취소</button><button class="go" id="mGo">만들기</button></div>`, 560);
-  $("#mNo").onclick = closeModal;
-  $("#mGo").onclick = async () => {
-    const made = [];
-    for (let i = 0; i < rows.length; i++) {
-      modal(`<h2><span class="spinner"></span>만드는 중 (${i + 1}/${rows.length})</h2><div class="hint">${esc(names[i])}</div>`);
-      const r = await api("create_post", { group: bk.f.group, name: names[i], images: rows[i].images.map(x => x.path), text: bkText(rows[i]) });
-      if (!r.ok) { rows[i].status = "실패: " + r.error; break; }
-      rows[i].status = "done"; made.push(r.path);
-    }
-    closeModal();
-    await loadPosts();
-    const n = bk.toQueue ? queueAddPosts(made) : 0;
-    const info = await api("new_post_info"); if (info.ok) bk.groups = info.groups;
-    bk.rows = bk.rows.filter(r => r.status !== "done");
-    toast(`${made.length}개를 만들었습니다${bk.toQueue ? ` · 올릴 목록에 ${n}건` : ""}`);
-    if (!bk.rows.length && bk.toQueue && made.length) { setMode("queue"); await queueLoad(); renderQueue(); } else renderBulk();
+function wRowHtml(it, i) {
+  const im = it.info && it.info.images && it.info.images[0];
+  const c = state.cosers.find(x => x.id === it.coser);
+  const who = [c ? c.name : it.coserName || "?", it.charKo || "?"].join(" · ");
+  return `<div class="wrow ${state.w.sel === i ? "on" : ""}" data-w="${i}"><span class="n">${i + 1}</span>${im ? `<img src="${img(im.path, 120)}">` : `<img>`}
+    <div class="nm"><b>${esc(who)}</b><span>폴더: ${esc(it.info ? it.info.name : it.path)}</span></div>
+    <div style="display:grid;gap:4px;justify-items:end"><div class="tg">${wState(it).join("")}</div>
+      <div class="ops"><button class="mini-btn" data-wup="${i}" ${i ? "" : "disabled"}>▲</button><button class="mini-btn" data-wdn="${i}" ${i < state.w.items.length - 1 ? "" : "disabled"}>▼</button><button class="mini-btn" data-wdel="${i}" title="목록에서 빼기(폴더는 그대로)">✕</button></div></div></div>`;
+}
+function wUpdateRow(it) { const i = state.w.items.indexOf(it); const el = document.querySelector(`.wrow[data-w="${i}"]`); if (!el) return; el.outerHTML = wRowHtml(it, i); bindRows(); wFoot(); }
+function renderWork() {
+  if (state.mode !== "work") return;
+  const w = state.w, f = wf();
+  $("#title").textContent = "업로드 작업";
+  const old = $("#wDet"), keep = old && old.contains(document.activeElement) && old.dataset.path === (w.items[w.sel] || {}).path ? old : null;
+  const shown = w.items.map((it, i) => ({ it, i })).filter(x => w.showDone || !wDone(x.it) || w.sel === x.i);
+  const nDone = w.items.filter(wDone).length;
+  $("#content").innerHTML = `
+    <div class="wfoot" style="grid-column:1/-1">
+      <button class="go" id="wPick" style="border-radius:8px;padding:8px 14px;font-weight:700">＋ 사진 폴더 불러오기</button>
+      <span class="hint">폴더 하나 = 게시물 하나. 여러 폴더나 그 위 폴더를 끌어다 놓아도 됩니다.</span>
+      <span style="flex:1"></span>
+      <button class="ghost" id="wCommon" style="flex:none">공통: ${esc(f.event || "행사")} · ${esc(f.work || "작품")} · 해시태그</button>
+    </div>
+    <div class="wk">
+      <div class="col"><div class="chd"><span>올릴 순서</span><span style="flex:1"></span>${w.ai ? `<span class="ct ac">Claude 찾는 중 ${w.aiN}/${w.aiT}</span><button class="mini-btn" id="wStop">${w.stop ? "멈추는 중…" : "멈추기"}</button>` : ""}
+        ${nDone ? `<button class="mini-btn" id="wShowDone">${w.showDone ? "올린 것 숨기기" : `올린 것 ${nDone}개 보기`}</button>` : ""}</div>
+        <div class="rows" id="wRows">${shown.length ? shown.map(x => wRowHtml(x.it, x.i)).join("") : `<div class="empty"><b>사진 폴더를 이 창에 끌어다 놓으세요</b>코스어·캐릭터별로 나눈 폴더를 놓으면 폴더 이름을 읽어 칸을 채우고,<br>Claude가 위에서부터 차례로 대사와 해시태그를 찾아 글을 써 둡니다.<br>사진은 그 폴더에 그대로 두고, 글만 글.txt 로 저장합니다.<br><br>폴더 이름 예: 3_하루_마슈 · 사메_세이버 릴리</div>`}</div></div>
+      <div class="col" id="wDet"></div>
+    </div>
+    <div class="wfoot" id="wFoot"></div>`;
+  $("#wPick").onclick = async () => { toast("폴더 고르는 창이 떴습니다"); workAddScan(await api("work_pick")); };
+  $("#wCommon").onclick = wCommon;
+  if ($("#wStop")) $("#wStop").onclick = () => { w.stop = true; renderWork(); };
+  if ($("#wShowDone")) $("#wShowDone").onclick = () => { w.showDone = !w.showDone; renderWork(); };
+  bindRows();
+  if (keep) $("#wDet").replaceWith(keep); else renderWDet();
+  wFoot();
+}
+function bindRows() {
+  const w = state.w;
+  document.querySelectorAll(".wrow").forEach(el => el.onclick = e => { if (e.target.closest("button")) return; w.sel = +el.dataset.w; document.querySelectorAll(".wrow").forEach(r => r.classList.toggle("on", r === el)); renderWDet(); });
+  const mv = (i, j) => { [w.items[i], w.items[j]] = [w.items[j], w.items[i]]; if (w.sel === i) w.sel = j; else if (w.sel === j) w.sel = i; workSave(); renderWork(); };
+  document.querySelectorAll("[data-wup]").forEach(b => b.onclick = () => mv(+b.dataset.wup, +b.dataset.wup - 1));
+  document.querySelectorAll("[data-wdn]").forEach(b => b.onclick = () => mv(+b.dataset.wdn, +b.dataset.wdn + 1));
+  document.querySelectorAll("[data-wdel]").forEach(b => b.onclick = () => { const i = +b.dataset.wdel; w.items.splice(i, 1); if (w.sel >= w.items.length) w.sel = w.items.length - 1; workSave(); renderWork(); toast("목록에서 뺐습니다. 폴더와 사진은 그대로입니다"); });
+}
+function wFoot() {
+  const w = state.w, ready = w.items.filter(wReady), q = state.q;
+  const cnt = k => w.items.filter(k).length;
+  const gapT = q.gap ? (q.gap >= 60 ? q.gap / 60 + "분" : q.gap + "초") + " 간격" : "간격 없이";
+  const nAi = w.items.filter(it => !wHasText(it) && !it.ai && (it.charKo || it.charEn)).length;
+  $("#wFoot").innerHTML = `<span class="ct ok">글 준비 ${cnt(it => wHasText(it) && !wDone(it))}</span>${w.ai ? `<span class="ct ac">찾는 중</span>` : ""}<span class="ct wa">손볼 것 ${cnt(it => !wDone(it) && (!wHasText(it) || !it.coser || (it.info && it.info.count > MAXPH)))}</span>
+    ${!w.ai && nAi ? `<button class="mini-btn" id="wAiAll">글 없는 ${nAi}개 Claude로 채우기</button>` : ""}
+    <span style="flex:1"></span><button class="ghost" id="wOpts" style="flex:none">${gapT} · ${q.pauseFirst ? "첫 건 뒤 멈춤" : "멈춤 없음"} · 인스타 ${{ original: "원본", "1:1": "1:1", "4:5": "4:5" }[state.fit] || "원본"}</button>
+    <button class="primary" id="wGo" ${ready.length ? "" : "disabled"} style="width:auto;padding:11px 20px">글 준비된 ${ready.length}개 차례로 올리기</button>`;
+  if ($("#wAiAll")) $("#wAiAll").onclick = () => { w.items.forEach(it => it.aiErr = false); workAiRun(); };
+  $("#wOpts").onclick = wOpts;
+  $("#wGo").onclick = () => {
+    const list = [];
+    w.items.filter(wReady).forEach(it => ["x", "instagram"].forEach(k => { if (it.plats[k] && !wPosted(it)[k]) list.push({ platform: k, post: { name: it.info.name, path: it.path, posted: wPosted(it) } }); }));
+    queueConfirm(list);
   };
 }
-$("#bulkNav").onclick = () => openBulk();
-async function onDropPaths(paths) {
-  if (state.mode === "bulk" && state.bk) return bkAdd(await api("stage_groups", { paths }));
-  if (state.mode === "new" && state.np) return npAdd(paths);
-  if (state.mode === "queue") {
-    const d = await api("posts_add", { paths });
-    await loadPosts();
-    const added = d.added || [];
-    const n = queueAddPosts(added);
-    toast(added.length ? `게시물 ${added.length}개를 찾아 올릴 목록에 ${n}건 넣었습니다` : "게시물 폴더(사진+글)를 찾지 못했습니다");
-    return renderQueue();
+function wOpts() {
+  const q = state.q, gaps = [[0, "바로바로"], [30, "30초"], [60, "1분"], [180, "3분"], [300, "5분"], [600, "10분"], [1800, "30분"]];
+  modal(`<h2>올리기 설정</h2>
+    <div class="opt"><div><div class="t">게시 간격</div><div class="d">한 건 올리고 다음 건까지 기다리는 시간</div></div><select id="oGap" style="width:auto;border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit">${gaps.map(([v, t]) => `<option value="${v}" ${q.gap === v ? "selected" : ""}>${t}</option>`).join("")}</select></div>
+    <div class="opt"><div><div class="t">첫 게시 뒤 멈추고 확인</div><div class="d">첫 건이 잘 올라갔는지 보고 '계속'을 눌러야 이어 갑니다</div></div><label class="switch"><input type="checkbox" id="oPause" ${q.pauseFirst ? "checked" : ""}><span></span></label></div>
+    <div class="opt"><div><div class="t">인스타 공유는 내가 직접 누름</div><div class="d">인스타 건마다 웨일 창에서 '공유하기'를 직접 눌러야 다음으로 넘어갑니다</div></div><label class="switch"><input type="checkbox" id="oManual" ${state.manual ? "checked" : ""}><span></span></label></div>
+    <div class="opt"><div><div class="t">인스타 비율</div></div><div class="mini" id="oFit">${[["original", "원본"], ["1:1", "1:1"], ["4:5", "4:5"]].map(([f, t]) => `<button data-f="${f}" class="${state.fit === f ? "on" : ""}">${t}</button>`).join("")}</div></div>
+    <div class="btns" style="margin-top:16px"><button class="go" id="mNo">닫기</button></div>`, 520);
+  $("#oGap").onchange = e => q.gap = +e.target.value; $("#oPause").onchange = e => q.pauseFirst = e.target.checked; $("#oManual").onchange = e => state.manual = e.target.checked;
+  document.querySelectorAll("#oFit button").forEach(b => b.onclick = () => { state.fit = b.dataset.f; document.querySelectorAll("#oFit button").forEach(x => x.classList.toggle("on", x === b)); });
+  $("#mNo").onclick = () => { closeModal(); wFoot(); };
+}
+function wCommon() {
+  const f = wf();
+  modal(`<h2>모든 게시물 공통</h2><div class="form">
+    <label>행사 (X 첫 줄)<input type="text" id="cEv" value="${esc(f.event || "")}" placeholder="예: AGF 2026"></label>
+    <label>작품 (영문)<input type="text" id="cWk" value="${esc(f.work || "")}" placeholder="예: Fate/Grand Order"></label>
+    <label>X 해시태그 기본값<textarea id="cXt">${esc(f.xtags || "")}</textarea></label>
+    <label>인스타 해시태그 기본값<textarea id="cIt">${esc(f.igtags || "")}</textarea></label></div>
+    <div class="hint">Claude가 찾은 게시물은 그 게시물 해시태그로 바뀝니다. 글을 직접 고친 게시물은 바뀌지 않습니다.</div>
+    <div class="btns" style="margin-top:16px"><button class="cancel" id="mNo">취소</button><button class="go" id="mGo">저장</button></div>`, 560);
+  $("#mNo").onclick = closeModal;
+  $("#mGo").onclick = async () => {
+    wfSave({ event: $("#cEv").value, work: $("#cWk").value, xtags: $("#cXt").value, igtags: $("#cIt").value }); closeModal();
+    for (const it of state.w.items) if (!it.edited && wHasText(it) && !wDone(it)) await wSaveText(it);
+    renderWork(); toast("공통 내용을 저장했습니다");
+  };
+}
+function renderWDet() {
+  const w = state.w, it = w.items[w.sel], box = $("#wDet");
+  if (!it) { box.innerHTML = `<div class="empty"><b>왼쪽에서 게시물을 고르세요</b></div>`; return; }
+  box.dataset.path = it.path;
+  const info = it.info || {}, c = state.cosers.find(x => x.id === it.coser), i = w.sel;
+  const sec = npSections(wText(it)), xw = sec.x !== undefined ? xWeight(sec.x) : 0, ig = sec.ig !== undefined ? [...sec.ig].length : 0;
+  box.innerHTML = `<div class="chd"><span>${i + 1}. ${esc([c ? c.name : it.coserName || "?", it.charKo || "?"].join(" · "))}</span><span style="flex:1"></span>
+      <button class="mini-btn" id="wPrev">미리보기</button><button class="mini-btn" id="wOpen">폴더 열기</button></div>
+    <div class="wdet">
+      <div class="src">폴더 "${esc(info.name || "")}"${it.coserName || it.charKo ? ` → 코스어 <b>${esc(it.coserName || "?")}</b> · 캐릭터 <b>${esc(it.charKo || "?")}</b>` : ""}</div>
+      <div style="display:flex;align-items:center;gap:8px"><b style="font-size:13px">사진 <span style="color:${info.count > MAXPH ? "var(--bad)" : "inherit"}">${info.count}/${MAXPH}장</span></b>${info.count > MAXPH ? `<span class="ct bad">20장까지만 올릴 수 있어요. 빼 주세요</span>` : ""}<span style="flex:1"></span><button class="mini-btn" id="wPhAdd">＋ 사진 넣기</button></div>
+      <div class="phs">${(info.images || []).map((im, j) => `<div class="ph"><img src="${img(im.path, 160)}" data-wimg="${j}"><span class="no">${j + 1}</span>
+        <div class="tools"><button data-wpm="${j}" data-d="-1">‹</button><button data-wpr="${j}">✕</button><button data-wpm="${j}" data-d="1">›</button></div></div>`).join("")}</div>
+      <div class="wg3"><label>코스어<select id="wCoser"><option value="">${it.coserName && !c ? esc(it.coserName) + " (주소록에 없음)" : "고르기"}</option>${state.cosers.map(x => `<option value="${x.id}" ${x.id === it.coser ? "selected" : ""}>${esc(x.name)}${x.x ? " · @" + esc(x.x) : ""}</option>`).join("")}<option value="__new">＋ 주소록에 사람 추가…</option></select></label>
+        <label>캐릭터 (한글)<input id="wCk" value="${esc(it.charKo || "")}"></label><label>캐릭터 (영문)<input id="wCe" value="${esc(it.charEn || "")}" placeholder="Claude가 채움"></label></div>
+      ${!c && it.coserName ? `<button class="ghost" id="wAddCoser" style="color:var(--accent);border-color:#cfdcfb;background:var(--accent-weak)">${esc(it.coserName)}님 주소록에 추가 (X·인스타·메일)</button>` : ""}
+      <div class="wg2"><label>대사 (일본어)<input id="wJp" value="${esc(it.jp || "")}" placeholder="${state.w.aiCur === it.path ? "찾는 중…" : ""}"></label><label>대사 (한국어)<input id="wKr" value="${esc(it.kr || "")}"></label></div>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><button class="mini-btn" id="wAi" ${state.w.aiCur === it.path ? "disabled" : ""}>${state.w.aiCur === it.path ? "Claude 찾는 중…" : "Claude로 대사·해시태그 찾기"}</button>
+        <label style="display:flex;flex-direction:row;gap:4px;align-items:center;font-size:12px"><input type="checkbox" id="wPx" style="width:auto" ${it.plats.x ? "checked" : ""}>X${wPosted(it).x ? " (올림)" : ""}</label>
+        <label style="display:flex;flex-direction:row;gap:4px;align-items:center;font-size:12px"><input type="checkbox" id="wPi" style="width:auto" ${it.plats.instagram ? "checked" : ""}>인스타${wPosted(it).instagram ? " (올림)" : ""}</label>
+        <span style="flex:1"></span><span class="hint" id="wCnt">X <b style="color:${xw > 280 ? "var(--bad)" : "inherit"}">${xw}</b>/280 · 인스타 ${ig}/2200</span></div>
+      <div class="hint">${it.edited ? `글을 직접 고쳤습니다. 위 칸을 바꿔도 덮어쓰지 않습니다 · <a href="#" id="wRegen">칸 내용으로 다시 쓰기</a>` : wHasText(it) ? "위 칸을 바꾸면 글이 다시 써지고 바로 저장됩니다." : "Claude가 찾거나 칸을 채우면 글이 써지고 그 폴더에 글.txt 로 저장됩니다."}</div>
+      <textarea class="cap" id="wText" spellcheck="false">${esc(wText(it))}</textarea>
+    </div>`;
+  const upd = () => { const s2 = npSections($("#wText").value), x2 = s2.x !== undefined ? xWeight(s2.x) : 0; $("#wCnt").innerHTML = `X <b style="color:${x2 > 280 ? "var(--bad)" : "inherit"}">${x2}</b>/280 · 인스타 ${s2.ig !== undefined ? [...s2.ig].length : 0}/2200`; };
+  const field = (id, k) => $(id).oninput = e => { it[k] = e.target.value; if (!it.edited) $("#wText").value = npText(wF(it)); upd(); wSaveSoon(it); };
+  field("#wCk", "charKo"); field("#wCe", "charEn"); field("#wJp", "jp"); field("#wKr", "kr");
+  $("#wCoser").onchange = e => {
+    if (e.target.value === "__new") { e.target.value = it.coser; return wAddCoser(it); }
+    it.coser = e.target.value; const cc = state.cosers.find(x => x.id === it.coser); if (cc) it.coserName = cc.name;
+    if (!it.edited) $("#wText").value = npText(wF(it)); upd(); wSaveSoon(it); wUpdateRow(it);
+  };
+  if ($("#wAddCoser")) $("#wAddCoser").onclick = () => wAddCoser(it);
+  $("#wText").oninput = e => { it.edited = true; it.info.text = e.target.value; upd(); wSaveSoon(it); };
+  if ($("#wRegen")) $("#wRegen").onclick = async e => { e.preventDefault(); it.edited = false; await wSaveText(it); workSave(); renderWDet(); wUpdateRow(it); };
+  $("#wPx").onchange = e => { it.plats.x = e.target.checked; workSave(); wUpdateRow(it); };
+  $("#wPi").onchange = e => { it.plats.instagram = e.target.checked; workSave(); wUpdateRow(it); };
+  $("#wAi").onclick = async () => { if (!it.charKo && !it.charEn) return toast("캐릭터 이름을 먼저 적어 주세요"); if (state.w.ai) { it.ai = false; it.aiErr = false; return toast("지금 찾는 것 뒤에 이어서 찾습니다"); } it.ai = false; it.aiErr = false; workAiRun([it]); };
+  $("#wOpen").onclick = () => api("open_folder", { path: it.path });
+  $("#wPrev").onclick = async () => { if (!wHasText(it)) return toast("글이 아직 없습니다"); await wSaveText(it); setMode("post"); state.sel = it.path; state.slide = 0; renderList(); loadDetail(); };
+  $("#wPhAdd").onclick = async () => { const r = await api("pick_images"); if (!(r.images || []).length) return; const a = await api("photos_add", { path: it.path, images: r.images.map(x => x.path) }); if (!a.ok) return toast(a.error); toast(`사진 ${a.added}장을 넣었습니다`); workRefresh(); };
+  document.querySelectorAll("[data-wimg]").forEach(im => im.onclick = () => { lb.src = info.images; lbShow(+im.dataset.wimg); });
+  document.querySelectorAll("[data-wpm]").forEach(b => b.onclick = async e => {
+    e.stopPropagation(); const names = info.images.map(x => x.name), a = +b.dataset.wpm, z = a + +b.dataset.d; if (z < 0 || z >= names.length) return;
+    [names[a], names[z]] = [names[z], names[a]]; const r = await api("photos_reorder", { path: it.path, names }); if (!r.ok) return toast(r.error); workRefresh();
+  });
+  document.querySelectorAll("[data-wpr]").forEach(b => b.onclick = e => {
+    e.stopPropagation(); const im = info.images[+b.dataset.wpr];
+    modal(`<h2>이 사진을 휴지통으로 보낼까요?</h2><img src="${img(im.path, 400)}" style="max-width:100%;max-height:300px;border-radius:10px;display:block;margin:10px auto">
+      <div class="hint">${esc(im.name)} · 이 폴더에서 휴지통으로 옮깁니다. 휴지통에서 되살릴 수 있습니다.</div>
+      <div class="btns" style="margin-top:16px"><button class="cancel" id="mNo">취소</button><button class="go" id="mGo" style="background:var(--bad)">휴지통으로</button></div>`);
+    $("#mNo").onclick = closeModal;
+    $("#mGo").onclick = async () => { const r = await api("photo_trash", { path: it.path, name: im.name }); closeModal(); if (!r.ok) return toast(r.error); toast("휴지통으로 보냈습니다"); workRefresh(); };
+  });
+}
+function wAddCoser(it) {
+  const before = new Set(state.cosers.map(c => c.id));
+  coserForm({ name: it.coserName || "" }, async () => {
+    await loadCosers(); const nc = state.cosers.find(c => !before.has(c.id));
+    if (nc) { state.w.items.forEach(x => { if (!x.coser && x.coserName && x.coserName.toLowerCase() === nc.name.toLowerCase()) { x.coser = nc.id; if (wHasText(x) && !x.edited) wSaveText(x); } }); if (!it.coser) it.coser = nc.id; }
+    if (wHasText(it) && !it.edited) await wSaveText(it);
+    workSave(); renderWork();
+  });
+}
+async function workAiRun(only) {
+  const w = state.w;
+  if (w.ai) return;
+  const todo = (only || w.items.filter(it => !wDone(it) && !wHasText(it) && !it.ai && !it.aiErr && (it.charKo || it.charEn)));
+  if (!todo.length) return;
+  w.ai = true; w.stop = false; w.aiN = 0; w.aiT = todo.length; renderWork();
+  for (const it of todo) {
+    if (w.stop) break;
+    if (!w.items.includes(it)) continue;
+    w.aiN++; w.aiCur = it.path; renderWork();
+    const f = wf();
+    const r = await api("caption_find", { input: { work: f.work, char_ko: it.charKo, char_en: it.charEn, event: f.event, style: f.igtags, wish: "" } });
+    w.aiCur = null;
+    if (!r.ok) { it.aiErr = true; continue; }
+    const x = r.result, lines = x.lines || [], l = lines.find(l => l.confidence === "확인됨") || lines[0];
+    if (l) { it.jp = l.jp; it.kr = l.kr; }
+    if (!it.charEn && x.char_en) it.charEn = x.char_en;
+    if (x.xtags) it.xtags = x.xtags; if (x.igtags) it.igtags = x.igtags;
+    it.ai = true; it.edited = false; it.aiErr = false;
+    await wSaveText(it); workSave();
   }
+  w.ai = false; w.stop = false; w.aiCur = null; renderWork();
+  toast("Claude가 글을 채웠습니다. 대사를 하나씩 확인해 주세요");
+}
+$("#workNav").onclick = openWork;
+async function onDropPaths(paths) {
+  if (state.mode === "new" && state.np) return npAdd(paths);
+  if (state.mode === "work") return workAddPaths(paths);
   if (state.mode === "post" && state.detail && state.detail.ok) {
     const r = await api("stage_images", { paths });
     const ims = r.images || [];
@@ -1627,7 +1640,7 @@ loadPosts();
 loadCredits();
 checkUpdate();
 loadCosers();
-queueLoad();
+workLoad();
 </script>
 </body>
 </html>

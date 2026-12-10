@@ -106,6 +106,12 @@ impl AppState {
             }
             s[key] = json!(v);
         }
+        if let Some(q) = s["work"].as_array_mut() {
+            match new {
+                Some(n) => q.iter_mut().filter(|i| i["path"] == json!(old)).for_each(|i| i["path"] = json!(n)),
+                None => q.retain(|i| i["path"] != json!(old)),
+            }
+        }
         if let Some(q) = s["queue"].as_array_mut() {
             match new {
                 Some(n) => q.iter_mut().filter(|i| i["path"] == json!(old)).for_each(|i| i["path"] = json!(n)),
@@ -124,7 +130,13 @@ impl AppState {
         if let Some(r) = self.root() {
             roots.push(r);
         }
-        roots.extend(str_list(&self.settings.lock().unwrap()["extra_posts"]).into_iter().map(PathBuf::from));
+        {
+            let s = self.settings.lock().unwrap();
+            roots.extend(str_list(&s["extra_posts"]).into_iter().map(PathBuf::from));
+            if let Some(w) = s["work"].as_array() {
+                roots.extend(w.iter().filter_map(|i| i["path"].as_str()).map(PathBuf::from));
+            }
+        }
         roots.iter().filter_map(|r| folder::resolve(r).ok()).any(|r| p.starts_with(&r))
     }
 
@@ -1145,6 +1157,84 @@ fn group_create(name: String, state: State<'_, AppState>) -> Value {
 }
 
 /// 올릴 목록(대기열): 앱을 껐다 켜도 남게 설정에 저장
+// ---------------- 업로드 작업 ----------------
+fn work_info_one(p: &Path) -> Value {
+    let imgs = folder::list_images(p);
+    let tf = manage::text_file(p, "x");
+    let text = tf.as_ref().and_then(|f| folder::read_text(f).ok()).unwrap_or_default();
+    let posted: serde_json::Map<String, Value> = ["x", "instagram"]
+        .iter()
+        .map(|plat| (plat.to_string(), json!(PostFolder::bare(p, plat).map(|f| !f.already_posted().is_empty()).unwrap_or(false))))
+        .collect();
+    json!({"path": p.to_string_lossy(), "name": folder::file_name(p), "exists": p.is_dir(), "count": imgs.len(),
+           "images": imgs.iter().map(|i| json!({"path": i.to_string_lossy(), "name": folder::file_name(i)})).collect::<Vec<_>>(),
+           "text": text, "has_text": !text.trim().is_empty(), "posted": posted})
+}
+
+/// 놓거나 고른 폴더에서 사진이 든 폴더를 찾는다(하위 2단계까지). 폴더 하나 = 게시물 하나.
+#[tauri::command]
+async fn work_scan(paths: Vec<String>) -> Result<Value, ()> {
+    Ok(blocking(move || {
+        fn walk(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
+            if !folder::list_images(dir).is_empty() {
+                out.push(dir.to_path_buf());
+            }
+            if depth == 0 {
+                return;
+            }
+            let mut subs: Vec<PathBuf> = fs::read_dir(dir).map(|rd| rd.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect()).unwrap_or_default();
+            subs.sort_by(|a, b| folder::natural_cmp(&folder::file_name(a), &folder::file_name(b)));
+            for s in subs {
+                walk(&s, depth - 1, out);
+            }
+        }
+        let mut dirs = Vec::new();
+        let mut loose = 0;
+        for p in &paths {
+            let p = PathBuf::from(p);
+            if p.is_dir() {
+                walk(&p, 2, &mut dirs);
+            } else if p.is_file() {
+                loose += 1;
+            }
+        }
+        let items: Vec<Value> = dirs.iter().filter_map(|d| folder::resolve(d).ok()).map(|d| work_info_one(&d)).collect();
+        json!({"ok": true, "items": items, "loose": loose})
+    })
+    .await)
+}
+
+#[tauri::command]
+async fn work_pick(app: AppHandle) -> Result<Value, ()> {
+    let picked = blocking(move || app.dialog().file().set_title("사진 폴더를 고르세요 (여러 개 가능, 폴더 하나 = 게시물 하나)").blocking_pick_folders()).await;
+    let paths: Vec<String> = picked.unwrap_or_default().into_iter().filter_map(|p| p.into_path().ok()).map(|p| p.to_string_lossy().into_owned()).collect();
+    work_scan(paths).await
+}
+
+#[tauri::command]
+async fn work_info(paths: Vec<String>) -> Result<Value, ()> {
+    Ok(blocking(move || json!({"ok": true, "items": paths.iter().map(|p| work_info_one(Path::new(p))).collect::<Vec<_>>()})).await)
+}
+
+#[tauri::command]
+fn work_get(state: State<'_, AppState>) -> Value {
+    json!({"ok": true, "items": state.settings.lock().unwrap()["work"].clone()})
+}
+
+#[tauri::command]
+fn work_set(items: Vec<Value>, state: State<'_, AppState>) -> Value {
+    let keep = ["path", "coser", "coserName", "charKo", "charEn", "jp", "kr", "xtags", "igtags", "plats", "edited", "ai"];
+    let clean: Vec<Value> = items
+        .into_iter()
+        .filter(|i| i["path"].is_string())
+        .map(|i| Value::Object(keep.iter().filter_map(|k| i.get(*k).map(|v| (k.to_string(), v.clone()))).collect()))
+        .collect();
+    let mut s = state.settings.lock().unwrap();
+    s["work"] = json!(clean);
+    save_settings(&s);
+    json!({"ok": true})
+}
+
 #[tauri::command]
 fn queue_get(state: State<'_, AppState>) -> Value {
     json!({"ok": true, "items": state.settings.lock().unwrap()["queue"].clone()})
@@ -1304,7 +1394,7 @@ pub fn run() {
             cosers_list, coser_save, coser_delete, new_post_info, stage_images, pick_images, create_post,
             queue_start, queue_resume, queue_cancel, caption_find, caption_ready,
             posts_add, posts_pick, post_hide, posts_unhide_all, post_rename, post_trash, photos_reorder, photos_add, photo_trash,
-            text_get, text_save, group_create, queue_get, queue_set, dm_new, dm_add, stage_groups, pick_groups
+            text_get, text_save, group_create, queue_get, queue_set, dm_new, dm_add, stage_groups, pick_groups, work_scan, work_pick, work_info, work_get, work_set
         ])
         .run(tauri::generate_context!())
         .expect("SNS 업로드 앱을 시작하지 못했습니다");
