@@ -823,30 +823,39 @@ function renderCosers() {
   const noMail = state.cosers.filter(c => !c.email).length;
   const rows = list.map(c => `<tr data-id="${c.id}"><td class="who2"><b>${esc(c.name)}</b>${c.memo ? `<span>${esc(c.memo)}</span>` : ""}</td>
     <td class="${c.x ? "" : "muted"}">${c.x ? "@" + esc(c.x) : "-"}</td><td class="${c.instagram ? "" : "muted"}">${c.instagram ? "@" + esc(c.instagram) : "-"}</td>
-    <td class="${c.email ? "" : "muted"}">${c.email ? esc(c.email) : "없음"}</td></tr>`).join("");
+    <td class="${c.email ? "" : "muted"}">${c.email ? esc(c.email) : "없음"}</td>
+    <td style="white-space:nowrap;text-align:right"><button class="mini-btn" data-ced="${c.id}">고치기</button> <button class="mini-btn" data-cdel="${c.id}" style="color:var(--bad)">빼기</button></td></tr>`).join("");
   const focused = document.activeElement && document.activeElement.id === "cq";
   $("#content").innerHTML = `
     <div class="card" style="overflow:auto">
-      <div style="padding:12px"><input class="search" id="cq" placeholder="이름·아이디·메일로 찾기" value="${esc(state.cq)}"></div>
-      ${list.length ? `<table class="dmtable cstable"><tr><th>이름</th><th>X</th><th>인스타</th><th>메일</th></tr>${rows}</table>`
-        : `<div class="empty">${state.cosers.length ? "찾는 사람이 없습니다" : "<b>아직 아무도 없습니다</b>오른쪽 '새 코스어'로 넣거나, 게시물 화면의 '주소록에 추가'를 누르세요."}</div>`}
+      <div style="padding:12px;display:flex;gap:8px"><button class="go" id="cAdd" style="flex:none;border-radius:8px;padding:8px 14px;font-weight:700">＋ 사람 추가</button><input class="search" id="cq" placeholder="이름·아이디·메일로 찾기" value="${esc(state.cq)}" style="flex:1"></div>
+      ${list.length ? `<table class="dmtable cstable"><tr><th>이름</th><th>X</th><th>인스타</th><th>메일</th><th></th></tr>${rows}</table>`
+        : `<div class="empty">${state.cosers.length ? "찾는 사람이 없습니다" : "<b>아직 아무도 없습니다</b>'＋ 사람 추가'로 넣거나, 게시물 화면의 '주소록에 추가'를 누르세요."}</div>`}
     </div>
     <div class="panel">
       <div class="box"><h3>저장된 코스어</h3><div class="num">${state.cosers.length}<small> 명</small></div>
         ${noMail ? `<div class="msg info">메일이 없는 사람이 ${noMail}명 있습니다. 알게 되면 넣어 두세요.</div>` : ""}
         <div class="hint" style="margin-top:8px">이 PC에만 저장됩니다(~/.snspost/코스어.json). 게시물 글에 나온 @아이디로 자동으로 찾아 줍니다.</div></div>
-      <div class="actions"><button class="primary" id="cNew">새 코스어</button></div>
+      <div class="actions"><button class="primary" id="cNew">＋ 사람 추가</button></div>
     </div>`;
   const qi = $("#cq");
   qi.oninput = () => { state.cq = qi.value; renderCosers(); };
   if (focused) { qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length); }
   document.querySelectorAll(".cstable tr[data-id]").forEach(tr => tr.onclick = () => coserForm(state.cosers.find(c => c.id === tr.dataset.id), loadCosers));
-  $("#cNew").onclick = () => coserForm({}, loadCosers);
+  $("#cNew").onclick = $("#cAdd").onclick = () => coserForm({}, loadCosers);
+  document.querySelectorAll("[data-ced]").forEach(b => b.onclick = e => { e.stopPropagation(); coserForm(state.cosers.find(c => c.id === b.dataset.ced), loadCosers); });
+  document.querySelectorAll("[data-cdel]").forEach(b => b.onclick = e => { e.stopPropagation(); coserDelete(state.cosers.find(c => c.id === b.dataset.cdel), loadCosers); });
+}
+function coserDelete(c, after, back) {
+  modal(`<h2>${esc(c.name)}님을 주소록에서 뺄까요?</h2><div class="hint">바로 앞 내용은 코스어.json.bak 에 남습니다.</div>
+    <div class="btns" style="margin-top:16px"><button class="cancel" id="mNo">취소</button><button class="go" id="mGo" style="background:var(--bad)">빼기</button></div>`);
+  $("#mNo").onclick = back || closeModal;
+  $("#mGo").onclick = async () => { const r = await api("coser_delete", { id: c.id }); closeModal(); if (!r.ok) return toast(r.error); state.cosers = r.cosers; $("#coserCnt").textContent = r.cosers.length + "명"; toast("뺐습니다"); after && after(); };
 }
 function coserForm(c, after) {
   c = c || {};
   const f = (id, label, v, ph = "", type = "text") => `<label>${label}<input type="${type}" id="${id}" value="${esc(v || "")}" placeholder="${ph}" autocomplete="off"></label>`;
-  modal(`<h2>${c.id ? esc(c.name) + "님 정보" : "새 코스어"}</h2>
+  modal(`<h2>${c.id ? esc(c.name) + "님 정보" : "사람 추가"}</h2>
     <div class="form">
       ${f("cName", "이름 (부르는 이름)", c.name, "예: 사메")}
       ${f("cX", "X 아이디", c.x, "@ 없이, 주소를 붙여 넣어도 됩니다")}
@@ -866,12 +875,7 @@ function coserForm(c, after) {
     state.cosers = r.cosers; $("#coserCnt").textContent = r.cosers.length + "명";
     closeModal(); toast("저장했습니다"); after && after();
   };
-  if (c.id) $("#cDel").onclick = () => {
-    modal(`<h2>${esc(c.name)}님을 주소록에서 뺄까요?</h2><div class="hint">바로 앞 내용은 코스어.json.bak 에 남습니다.</div>
-      <div class="btns" style="margin-top:16px"><button class="cancel" id="mNo">취소</button><button class="go" id="mGo" style="background:var(--bad)">빼기</button></div>`);
-    $("#mNo").onclick = () => coserForm(c, after);
-    $("#mGo").onclick = async () => { const r = await api("coser_delete", { id: c.id }); closeModal(); if (!r.ok) return toast(r.error); state.cosers = r.cosers; toast("뺐습니다"); after && after(); };
-  };
+  if (c.id) $("#cDel").onclick = () => coserDelete(c, after, () => coserForm(c, after));
 }
 $("#coserNav").onclick = () => { setMode("cosers"); loadCosers(); };
 $("#newNav").onclick = () => openNewPost();
@@ -1131,7 +1135,7 @@ function renderNewPost() {
     <div class="panel np">
       <div class="box form"><h3>어디에 만들까요</h3>
         <label>행사 폴더<select id="np_group">${np.groups.map(g => `<option value="${esc(g.path)}" ${g.path === f.group ? "selected" : ""}>${esc(g.name)} (다음 번호 ${g.next})</option>`).join("")}<option value="__newgroup">＋ 새 행사 폴더 만들기…</option></select></label>
-        <label>코스어<select id="np_coser"><option value="">(고르기)</option>${state.cosers.map(c => `<option value="${c.id}" ${c.id === f.coser ? "selected" : ""}>${esc(c.name)}${c.x ? " · @" + esc(c.x) : ""}</option>`).join("")}<option value="__new">＋ 새 코스어 넣기…</option></select></label>
+        <label>코스어<select id="np_coser"><option value="">(고르기)</option>${state.cosers.map(c => `<option value="${c.id}" ${c.id === f.coser ? "selected" : ""}>${esc(c.name)}${c.x ? " · @" + esc(c.x) : ""}</option>`).join("")}<option value="__new">＋ 주소록에 사람 추가…</option></select></label>
         ${npInput("charKo", "캐릭터 (폴더 이름용)", "예: 가쓰시카 호쿠사이")}
         <label>폴더 이름<input type="text" id="npName" placeholder="자동으로 채워집니다"></label>
       </div>
