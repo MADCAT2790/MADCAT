@@ -183,6 +183,28 @@
   .cstable td.muted { color: var(--faint); }
   .chip:empty { display: none; }
   .newnav { color: var(--accent); font-weight: 700; }
+  .listbar { display: flex; gap: 6px; padding: 2px 16px 6px; align-items: center; }
+  .listbar .linkbtn { font-size: 12px; }
+  .item { position: relative; }
+  .item .more { position: absolute; right: 8px; top: 8px; border: 0; background: transparent; border-radius: 6px; width: 26px; height: 24px; font-size: 16px; line-height: 1; color: var(--faint); opacity: 0; }
+  .item:hover .more, .item.sel .more { opacity: 1; }
+  .item .more:hover { background: #e7eaef; color: var(--text); }
+  .menu { display: grid; gap: 6px; margin-top: 12px; }
+  .menu button { text-align: left; border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 11px 14px; font-weight: 600; }
+  .menu button:hover { background: #f3f5f8; }
+  .menu button.danger { color: var(--bad); }
+  .menu button small { display: block; font-weight: 400; color: var(--sub); font-size: 12px; margin-top: 2px; }
+  .qrow { display: flex; gap: 10px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--line); }
+  .qrow:first-child { border-top: 0; }
+  .qrow .n { width: 22px; text-align: right; color: var(--faint); font-weight: 700; font-size: 12px; }
+  .qrow img { width: 44px; height: 54px; object-fit: cover; border-radius: 6px; background: #eee; flex: none; }
+  .qrow .info { flex: 1; min-width: 0; }
+  .qrow .info b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .qrow .info span { font-size: 12px; color: var(--sub); }
+  .qrow .ops { display: flex; gap: 4px; }
+  .pedit { margin-top: 14px; }
+  .pedit .phs { margin-top: 8px; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); }
+  .editor { width: 100%; min-height: 420px; border: 1px solid var(--line); border-radius: 10px; padding: 12px; font: 13px/1.55 inherit; font-family: inherit; resize: vertical; }
   .qtable td { vertical-align: middle; }
   .qtable label.ck { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; font-weight: 600; font-size: 13px; }
   .qtable label.ck.off { color: var(--faint); cursor: default; font-weight: 400; }
@@ -225,9 +247,10 @@
     <div class="brand">SNS 업로드</div>
     <div class="root"><div class="path" id="rootPath">폴더를 골라 주세요</div><button class="linkbtn" id="pickRoot">변경</button></div>
     <button class="dmnav newnav" id="newNav">＋ 새 게시물 만들기</button>
-    <button class="dmnav" id="queueNav">여러 개 차례로 올리기</button>
+    <button class="dmnav" id="queueNav">올릴 목록</button>
     <button class="dmnav" id="dmNav">X DM 보내기 <span class="chip">글만</span></button>
     <button class="dmnav" id="coserNav">코스어 주소록 <span class="chip" id="coserCnt"></span></button>
+    <div class="listbar"><button class="linkbtn" id="postsPick" title="다른 곳에 있는 게시물 폴더를 목록에 불러옵니다(폴더는 옮기지 않음)">＋ 다른 폴더 불러오기</button><span style="flex:1"></span><button class="linkbtn" id="unhide" style="display:none;color:var(--sub)"></button></div>
     <div class="list" id="list"></div>
     <div class="upd" id="upd"></div>
     <div class="credit" id="credit" title="눌러서 새로 고침">
@@ -281,7 +304,10 @@ function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add
 
 async function loadPosts() {
   const d = await api("list_posts");
-  state.posts = d.posts;
+  state.posts = d.posts || [];
+  state.hiddenN = d.hidden || 0;
+  $("#unhide").style.display = state.hiddenN ? "" : "none";
+  $("#unhide").textContent = `목록에서 뺀 것 ${state.hiddenN}개 다시 보기`;
   $("#rootPath").textContent = d.root || "폴더를 골라 주세요";
   $("#rootPath").title = d.root || "";
   renderList();
@@ -293,14 +319,76 @@ function renderList() {
     last = p.group;
     return head + `
     <div class="item ${state.sel === p.path ? "sel" : ""}" data-i="${i}">
-      <div class="nm">${esc(p.name)}</div>
+      <button class="more" data-more="${i}" title="이름 바꾸기·빼기·지우기">⋯</button>
+      <div class="nm" style="padding-right:24px">${esc(p.name)}</div>
       <div class="meta">사진 ${p.images}장
         <span class="chip ${p.posted.x ? "done" : ""}">X ${p.posted.x ? "올림" : "대기"}</span>
         <span class="chip ${p.posted.instagram ? "done" : ""}">인스타 ${p.posted.instagram ? "올림" : "대기"}</span>
       </div>
     </div>`; }).join("") || `<div class="empty" style="padding:40px 10px">게시물 폴더가 없습니다.<br>위의 "변경"으로 폴더를 골라 주세요.</div>`;
   document.querySelectorAll(".item").forEach(el => el.onclick = () => { setMode("post"); state.sel = state.posts[el.dataset.i].path; state.slide = 0; renderList(); loadDetail(); });
+  document.querySelectorAll(".item .more").forEach(b => b.onclick = e => { e.stopPropagation(); postMenu(state.posts[+b.dataset.more]); });
 }
+
+// ---------------- 게시물 관리(이름·빼기·휴지통) ----------------
+function postMenu(p) {
+  modal(`<h2>${esc(p.name)}</h2><div class="hint" style="word-break:break-all">${esc(p.path)}</div>
+    <div class="menu">
+      <button id="pmRename">이름 바꾸기<small>폴더 이름을 바꿉니다. 올림 기록은 그대로 따라갑니다.</small></button>
+      <button id="pmQueue">올릴 목록에 넣기<small>${["x", "instagram"].filter(k => !p.posted[k]).map(k => PLAT_KO[k]).join(", ") || "이미 모두 올림"}</small></button>
+      <button id="pmOpen">폴더 열기</button>
+      <button id="pmHide">목록에서 빼기<small>폴더는 그대로 두고 이 앱 목록에서만 안 보이게 합니다.</small></button>
+      <button id="pmTrash" class="danger">휴지통으로 보내기<small>폴더와 안의 사진·글을 휴지통으로 옮깁니다. 휴지통에서 되살릴 수 있습니다.</small></button>
+    </div>
+    <div class="btns" style="margin-top:16px"><button class="cancel" id="mNo">닫기</button></div>`);
+  $("#mNo").onclick = closeModal;
+  $("#pmOpen").onclick = () => { api("open_folder", { path: p.path }); closeModal(); };
+  $("#pmQueue").onclick = async () => { closeModal(); await queueLoad(); const n = queueAddPosts([p.path]); toast(n ? `올릴 목록에 ${n}건 넣었습니다` : "넣을 것이 없습니다(이미 올렸거나 목록에 있음)"); };
+  $("#pmHide").onclick = async () => {
+    await api("post_hide", { path: p.path });
+    closeModal(); if (state.sel === p.path) { state.sel = null; $("#content").innerHTML = ""; $("#title").textContent = ""; }
+    await loadPosts(); toast("목록에서 뺐습니다. 아래 '다시 보기'로 되돌릴 수 있습니다");
+  };
+  $("#pmRename").onclick = () => {
+    modal(`<h2>이름 바꾸기</h2><div class="form"><label>새 폴더 이름<input type="text" id="rnName" value="${esc(p.name)}"></label></div>
+      <div class="msg bad" id="rnErr" style="display:none"></div>
+      <div class="btns" style="margin-top:16px"><button class="cancel" id="mNo">취소</button><button class="go" id="mGo">바꾸기</button></div>`);
+    const inp = $("#rnName"); inp.focus(); inp.select();
+    $("#mNo").onclick = closeModal;
+    $("#mGo").onclick = async () => {
+      const r = await api("post_rename", { path: p.path, name: inp.value });
+      if (!r.ok) { $("#rnErr").style.display = "flex"; $("#rnErr").textContent = r.error; return; }
+      closeModal(); const wasSel = state.sel === p.path;
+      await loadPosts(); await queueLoad();
+      if (wasSel) { state.sel = r.path; renderList(); loadDetail(); }
+      if (state.mode === "queue") renderQueue();
+      toast("이름을 바꿨습니다");
+    };
+  };
+  $("#pmTrash").onclick = () => {
+    modal(`<h2>휴지통으로 보낼까요?</h2><div class="sum"><div><span>폴더</span><span>${esc(p.name)}</span></div><div><span>사진</span><span>${p.images}장</span></div></div>
+      <div class="hint">휴지통에서 되살릴 수 있습니다. 원본 사진이 다른 곳에 있다면 그쪽은 그대로입니다.</div>
+      <div class="btns" style="margin-top:16px"><button class="cancel" id="mNo">취소</button><button class="go" id="mGo" style="background:var(--bad)">휴지통으로</button></div>`);
+    $("#mNo").onclick = () => postMenu(p);
+    $("#mGo").onclick = async () => {
+      const r = await api("post_trash", { path: p.path });
+      closeModal(); if (!r.ok) return toast(r.error);
+      if (state.sel === p.path) { state.sel = null; $("#content").innerHTML = `<div class="empty" style="grid-column:1/-1"><b>휴지통으로 보냈습니다</b></div>`; $("#title").textContent = ""; }
+      await loadPosts(); await queueLoad(); if (state.mode === "queue") renderQueue();
+      toast("휴지통으로 보냈습니다");
+    };
+  };
+}
+async function pickPosts() {
+  toast("폴더 고르는 창이 떴습니다");
+  const d = await api("posts_pick");
+  if (d.posts) { await loadPosts(); }
+  const n = (d.added || []).length;
+  toast(n ? `게시물 ${n}개를 불러왔습니다` : "게시물 폴더(사진+글)를 찾지 못했습니다");
+  return d.added || [];
+}
+$("#postsPick").onclick = pickPosts;
+$("#unhide").onclick = async () => { await api("posts_unhide_all"); await loadPosts(); toast("다시 보이게 했습니다"); };
 
 async function loadDetail() {
   if (!state.sel) return;
@@ -378,9 +466,13 @@ function renderDetail() {
       </div>
       ${coserBox(d)}
       <div class="box"><h3>설정</h3>${opts}</div>
+      <div class="box pedit"><h3 style="display:flex;justify-content:space-between;align-items:center;margin:0">사진 ${d.images.length}장<button class="mini-btn" id="phAdd">＋ 사진 넣기</button></h3>
+        <div class="phs">${d.images.map((im, i) => `<div class="ph"><img src="${img(im.path, 200)}" class="zoomable" data-i="${i}"><span class="no">${i + 1}</span>
+          <div class="tools"><button data-pmv="${i}" data-d="-1" title="앞으로">‹</button><button data-prm="${i}" title="휴지통으로">✕</button><button data-pmv="${i}" data-d="1" title="뒤로">›</button></div></div>`).join("")}</div>
+        <div class="hint" style="margin-top:6px">사진에 마우스를 올리면 순서 바꾸기·빼기 버튼이 나옵니다. 사진을 창에 끌어다 놓아도 넣을 수 있습니다.</div></div>
       <div class="actions">
         <button class="primary ${isX ? "" : "ig"}" id="publish" ${d.problems.length ? "disabled" : ""}>${isX ? "X에 올리기" : (state.manual ? "인스타 공유 직전까지 채우기" : "인스타에 올리기")}</button>
-        <div class="row"><button class="ghost" id="editText">글 고치기(메모장)</button><button class="ghost" id="openFolder">폴더 열기</button><button class="ghost" id="reload">새로 보기</button></div>
+        <div class="row"><button class="ghost" id="editText">글 고치기</button><button class="ghost" id="openFolder">폴더 열기</button><button class="ghost" id="reload">새로 보기</button></div>
       </div>
     </div>`;
   bindDetail();
@@ -397,6 +489,26 @@ function coserBox(d) {
     ${un.map(h => `<div class="cs-row"><div class="h">@${esc(h)} <span class="chip">주소록에 없음</span></div>
       <div class="acts"><button class="mini-btn" data-cnew="${esc(h)}">주소록에 추가</button></div></div>`).join("")}
   </div>`;
+}
+async function photosAdd(paths) {
+  const r = await api("photos_add", { path: state.sel, images: paths });
+  if (!r.ok) return toast(r.error);
+  toast(`사진 ${r.added}장을 넣었습니다`); loadPosts(); loadDetail();
+}
+async function editText() {
+  const t = await api("text_get", { path: state.sel, platform: state.plat });
+  if (!t.ok) return toast(t.error);
+  modal(`<h2 style="display:flex;justify-content:space-between;align-items:baseline">글 고치기 <span class="hint" id="etCount"></span></h2>
+    <div class="hint">${esc(t.file)} · [X …], [인스타 …] 줄로 나누면 플랫폼별로 따로 올라갑니다.</div>
+    <textarea class="editor" id="etText" spellcheck="false" style="margin-top:10px">${esc(t.text)}</textarea>
+    <div class="btns" style="margin-top:12px"><button class="cancel" id="etNote" style="margin-right:auto">메모장으로 열기</button><button class="cancel" id="mNo">취소</button><button class="go" id="mGo">저장</button></div>`, 760);
+  const ta = $("#etText");
+  const count = () => { const sec = npSections(ta.value); const xw = sec.x !== undefined ? xWeight(sec.x) : (Object.keys(sec).length ? null : xWeight(ta.value));
+    $("#etCount").innerHTML = [xw !== null ? `X <b style="color:${xw > 280 ? "var(--bad)" : "inherit"}">${xw}</b>/280` : "", sec.ig !== undefined ? `인스타 ${[...sec.ig].length}/2200` : ""].filter(Boolean).join(" · "); };
+  ta.oninput = count; count(); ta.focus();
+  $("#mNo").onclick = closeModal;
+  $("#etNote").onclick = () => { api("open_text", { path: state.sel, platform: state.plat }); closeModal(); toast("메모장에서 고치고 저장한 뒤 '새로 보기'를 누르세요"); };
+  $("#mGo").onclick = async () => { const r = await api("text_save", { path: state.sel, platform: state.plat, text: ta.value }); if (!r.ok) return toast(r.error); closeModal(); toast("저장했습니다"); loadDetail(); };
 }
 function bindCoserBox() {
   document.querySelectorAll("[data-copy]").forEach(b => b.onclick = () => copyText(b.dataset.copy, "메일 주소를 복사했습니다"));
@@ -418,7 +530,26 @@ function bindDetail() {
   document.querySelectorAll("#fit button").forEach(b => b.onclick = () => { state.fit = b.dataset.f; loadDetail(); });
   const m = $("#manual"); if (m) m.onchange = () => { state.manual = m.checked; renderDetail(); };
   const r = $("#reply"); if (r) { let t; r.oninput = () => { state.reply = r.value; clearTimeout(t); t = setTimeout(loadDetail, 400); }; }
-  $("#editText").onclick = () => { api("open_text", { path: state.sel, platform: state.plat }); toast("메모장에서 고치고 저장한 뒤 '새로 보기'를 누르세요"); };
+  $("#editText").onclick = editText;
+  $("#phAdd").onclick = async () => { const r = await api("pick_images"); if ((r.images || []).length) photosAdd(r.images.map(i => i.path)); };
+  document.querySelectorAll("[data-pmv]").forEach(b => b.onclick = async e => {
+    e.stopPropagation();
+    const names = state.detail.images.map(im => im.name), i = +b.dataset.pmv, j = i + +b.dataset.d;
+    if (j < 0 || j >= names.length) return;
+    [names[i], names[j]] = [names[j], names[i]];
+    const r = await api("photos_reorder", { path: state.sel, names });
+    if (!r.ok) return toast(r.error);
+    loadDetail();
+  });
+  document.querySelectorAll("[data-prm]").forEach(b => b.onclick = e => {
+    e.stopPropagation();
+    const im = state.detail.images[+b.dataset.prm];
+    modal(`<h2>이 사진을 휴지통으로 보낼까요?</h2><img src="${img(im.path, 400)}" style="max-width:100%;max-height:300px;border-radius:10px;display:block;margin:10px auto">
+      <div class="hint">${esc(im.name)} · 휴지통에서 되살릴 수 있습니다. 남은 사진은 번호를 다시 붙입니다.</div>
+      <div class="btns" style="margin-top:16px"><button class="cancel" id="mNo">취소</button><button class="go" id="mGo" style="background:var(--bad)">휴지통으로</button></div>`);
+    $("#mNo").onclick = closeModal;
+    $("#mGo").onclick = async () => { const r = await api("photo_trash", { path: state.sel, name: im.name }); closeModal(); if (!r.ok) return toast(r.error); toast("휴지통으로 보냈습니다"); loadPosts(); loadDetail(); };
+  });
   $("#openFolder").onclick = () => api("open_folder", { path: state.sel });
   $("#reload").onclick = () => { loadPosts(); loadDetail(); };
   $("#publish").onclick = confirmPublish;
@@ -549,10 +680,11 @@ async function loadDM() {
 }
 function renderDM() {
   const d = state.dm;
-  const pick = `<button class="ghost" id="dmPick" style="flex:none">목록 파일 고르기</button>`;
+  const pick = `<button class="ghost" id="dmPick" style="flex:none">다른 목록 열기</button>`;
   if (!d.path) {
-    $("#content").innerHTML = `<div class="empty" style="grid-column:1/-1"><b>DM 목록 CSV를 골라 주세요</b>열 이름: 이름, 아이디, 문구. 문구 칸의 글을 그대로 보냅니다.<br><br>${pick}</div>`;
-    $("#dmPick").onclick = pickDM; return;
+    $("#content").innerHTML = `<div class="empty" style="grid-column:1/-1"><b>DM 목록이 없습니다</b>새 목록을 만들고 받는 사람을 넣거나, 갖고 있는 목록 파일(CSV)을 여세요.<br><br>
+      <button class="go" id="dmNew" style="border-radius:8px;padding:9px 16px;font-weight:700">새 목록 만들기</button> ${pick}</div>`;
+    $("#dmPick").onclick = pickDM; $("#dmNew").onclick = newDM; return;
   }
   if (!d.ok) {
     $("#content").innerHTML = `<div class="empty" style="grid-column:1/-1"><b>목록을 읽지 못했습니다</b>${esc(d.error || "")}<br><br>${pick}</div>`;
@@ -569,7 +701,9 @@ function renderDM() {
     + (!d.problems.length && d.count ? `<div class="msg ok">✓ ${d.count}명에게 보낼 준비가 됐습니다</div>` : "")
     + (!d.count ? `<div class="msg info">보낼 사람이 없습니다(모두 이미 보냄).</div>` : "");
   $("#content").innerHTML = `
-    <div class="card" style="overflow:auto"><table class="dmtable"><tr><th></th><th>받는 분</th><th>문구</th><th>상태</th></tr>${rows}</table></div>
+    <div class="card" style="overflow:auto">
+      <div style="padding:12px;display:flex;gap:8px;border-bottom:1px solid var(--line)"><button class="go" id="dmAdd" style="border-radius:8px;padding:8px 14px;font-weight:700">＋ 받는 사람 넣기</button><span style="flex:1"></span><button class="ghost" id="dmNew" style="flex:none">새 목록 만들기</button></div>
+      ${d.rows.length ? `<table class="dmtable"><tr><th></th><th>받는 분</th><th>문구</th><th>상태</th></tr>${rows}</table>` : `<div class="empty"><b>아직 받는 사람이 없습니다</b>'받는 사람 넣기'로 주소록에서 고르거나 아이디를 적어 넣으세요.</div>`}</div>
     <div class="panel">
       <div class="box"><h3>보낼 사람</h3>
         <div class="num">${d.count}<small> 명</small></div>
@@ -583,6 +717,8 @@ function renderDM() {
       </div>
     </div>`;
   $("#dmPick").onclick = pickDM;
+  $("#dmNew").onclick = newDM;
+  $("#dmAdd").onclick = addDM;
   document.querySelectorAll("td.txt.editable").forEach(td => td.onclick = () => editDM(td));
   document.querySelectorAll(".dmtable .rm").forEach(b => b.onclick = () => removeDM(state.dm.rows[+b.dataset.r]));
   $("#dmEdit").onclick = () => { api("dm_open"); toast("메모장에서 고치고 저장한 뒤 '새로 보기'를 누르세요"); };
@@ -613,6 +749,45 @@ function removeDM(r) {
     closeModal();
     if (d.ok === false && d.error) return toast(d.error);
     state.dm = d; renderDM(); toast(`${r.name}님을 목록에서 뺐습니다`);
+  };
+}
+async function newDM() {
+  toast("저장할 곳을 고르는 창이 떴습니다");
+  const d = await api("dm_new");
+  if (d.cancel) return;
+  if (d.ok === false && !d.path) return toast(d.error);
+  state.dm = d; renderDM(); toast("새 목록을 만들었습니다. 받는 사람을 넣어 주세요");
+}
+async function addDM() {
+  if (!state.cosers.length) await loadCosers();
+  const have = new Set((state.dm.rows || []).map(r => r.username.toLowerCase()));
+  const cs = state.cosers.filter(c => c.x);
+  modal(`<h2>받는 사람 넣기</h2>
+    <div class="form"><label>보낼 문구 ({이름} 은 받는 분 이름으로 바뀝니다)<textarea id="adText" style="min-height:90px" placeholder="예: {이름}님 AGF 사진 보정본 보내드려요! 메일 확인 부탁드려요 :)">${esc(state.dmLastText || "")}</textarea></label></div>
+    <h3 style="font-size:13px;color:var(--sub);margin:14px 0 0">주소록에서 고르기</h3>
+    <div class="qres" style="max-height:220px;overflow:auto">${cs.length ? cs.map(c => `<div><label style="display:flex;gap:8px;align-items:center;flex:1;cursor:pointer"><input type="checkbox" data-cs="${c.id}" ${have.has(c.x.toLowerCase()) ? "disabled" : ""}>
+      <b>${esc(c.name)}</b><span class="hint">@${esc(c.x)}</span></label>${have.has(c.x.toLowerCase()) ? `<span class="chip">이미 있음</span>` : ""}</div>`).join("") : `<div class="hint" style="padding:12px">X 아이디가 저장된 코스어가 없습니다.</div>`}</div>
+    <h3 style="font-size:13px;color:var(--sub);margin:14px 0 0">직접 넣기</h3>
+    <div class="form two" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><label>이름<input type="text" id="adName" placeholder="예: 사메"></label><label>X 아이디<input type="text" id="adId" placeholder="@ 없이, 주소도 됨"></label></div>
+    <div class="msg bad" id="adErr" style="display:none"></div>
+    <div class="btns" style="margin-top:16px"><button class="cancel" id="mNo">닫기</button><button class="go" id="mGo">넣기</button></div>`, 560);
+  $("#mNo").onclick = closeModal;
+  $("#mGo").onclick = async () => {
+    const text = $("#adText").value.trim();
+    const rows = [];
+    document.querySelectorAll("input[data-cs]:checked").forEach(c => { const x = state.cosers.find(k => k.id === c.dataset.cs); rows.push({ name: x.name, username: x.x }); });
+    let id = $("#adId").value.trim(); id = id.split("?")[0].replace(/\/+$/, "").split("/").pop().replace(/^@/, "");
+    if (id) rows.push({ name: $("#adName").value.trim() || id, username: id });
+    const err = t => { $("#adErr").style.display = "flex"; $("#adErr").textContent = t; };
+    if (!rows.length) return err("받는 사람을 고르거나 아이디를 적어 주세요.");
+    if (!text) return err("보낼 문구를 적어 주세요.");
+    state.dmLastText = text;
+    rows.forEach(r => r.text = text.replaceAll("{이름}", r.name));
+    modal(`<h2><span class="spinner"></span>넣고 X 아이디를 확인하는 중</h2>`);
+    const d = await api("dm_add", { rows });
+    closeModal();
+    if (d.ok === false && d.error && !d.rows) return toast(d.error);
+    state.dm = d; renderDM(); toast(`${rows.length}명을 넣었습니다`);
   };
 }
 async function pickDM() { toast("파일 고르는 창이 떴습니다"); state.dm = await api("dm_pick"); renderDM(); }
@@ -702,32 +877,51 @@ $("#coserNav").onclick = () => { setMode("cosers"); loadCosers(); };
 $("#newNav").onclick = () => openNewPost();
 
 // ---------------- 여러 개 차례로 올리기 ----------------
-state.q = { pick: {}, gap: 60, pauseFirst: true };
+state.q = { gap: 60, pauseFirst: true };
+state.queue = [];
 const PLAT_KO = { x: "X", instagram: "인스타" };
-$("#queueNav").onclick = async () => { setMode("queue"); await loadPosts(); renderQueue(); };
-function qKey(p, plat) { return p.path + "|" + plat; }
-function qItems() {
-  const out = [];
-  state.posts.forEach(p => ["x", "instagram"].forEach(plat => { if (state.q.pick[qKey(p, plat)] && !p.posted[plat]) out.push({ post: p, platform: plat }); }));
-  return out;
+const postBy = path => state.posts.find(p => p.path === path);
+async function queueLoad() { const r = await api("queue_get"); state.queue = Array.isArray(r.items) ? r.items : []; updateQueueBadge(); }
+function queueSave() { api("queue_set", { items: state.queue }); updateQueueBadge(); }
+function updateQueueBadge() { $("#queueNav").innerHTML = `올릴 목록 <span class="chip">${state.queue.length ? state.queue.length + "건" : ""}</span>`; }
+function inQueue(path, plat) { return state.queue.some(q => q.path === path && q.platform === plat); }
+/** 게시물들을 올릴 목록 끝에 넣는다(아직 안 올린 플랫폼만). 넣은 건수 */
+function queueAddPosts(paths, plats = ["x", "instagram"]) {
+  let n = 0;
+  paths.forEach(path => { const p = postBy(path); plats.forEach(plat => { if (p && !p.posted[plat] && !inQueue(path, plat)) { state.queue.push({ path, platform: plat }); n++; } }); });
+  if (n) queueSave();
+  return n;
 }
+$("#queueNav").onclick = async () => { setMode("queue"); await loadPosts(); await queueLoad(); renderQueue(); };
+function qItems() { return state.queue.map(q => ({ ...q, post: postBy(q.path) })); }
 function renderQueue() {
-  $("#title").textContent = "여러 개 차례로 올리기";
-  const q = state.q;
-  const rows = state.posts.map(p => `<tr><td class="who2"><b>${esc(p.name)}</b><span>${p.group ? esc(p.group) + " · " : ""}사진 ${p.images}장</span></td>
-    ${["x", "instagram"].map(plat => p.posted[plat]
-      ? `<td><label class="ck off"><span class="chip done">${PLAT_KO[plat]} 올림</span></label></td>`
-      : `<td><label class="ck"><input type="checkbox" data-k="${esc(qKey(p, plat))}" ${q.pick[qKey(p, plat)] ? "checked" : ""}>${PLAT_KO[plat]}</label></td>`).join("")}</tr>`).join("");
-  const items = qItems(), nIg = items.filter(i => i.platform === "instagram").length;
+  $("#title").textContent = "올릴 목록";
+  const q = state.q, items = qItems();
+  const rows = items.map((it, i) => {
+    const p = it.post;
+    const state_ = !p ? `<span class="chip" style="background:var(--bad-weak);color:var(--bad)">목록에 없는 폴더</span>` : p.posted[it.platform] ? `<span class="chip done">이미 올림</span>` : "";
+    return `<div class="qrow"><span class="n">${i + 1}</span>${p ? `<img src="${img(p.path, 120)}">` : `<img>`}
+      <div class="info"><b>${esc(p ? p.name : it.path.split(/[\\/]/).pop())}</b><span>${p && p.group ? esc(p.group) + " · " : ""}${p ? `사진 ${p.images}장` : ""}</span></div>
+      <span class="chip" style="${it.platform === "x" ? "background:#0f1419;color:#fff" : "background:#fde7f1;color:var(--ig)"}">${PLAT_KO[it.platform]}</span>${state_}
+      <div class="ops"><button class="mini-btn" data-up="${i}" ${i ? "" : "disabled"} title="위로">▲</button><button class="mini-btn" data-down="${i}" ${i < items.length - 1 ? "" : "disabled"} title="아래로">▼</button><button class="mini-btn" data-del="${i}" title="목록에서 빼기">✕</button></div></div>`;
+  }).join("");
+  const ready = items.filter(it => it.post && !it.post.posted[it.platform]);
+  const nIg = ready.filter(i => i.platform === "instagram").length;
   const gaps = [[0, "바로바로"], [30, "30초"], [60, "1분"], [180, "3분"], [300, "5분"], [600, "10분"], [1800, "30분"]];
   $("#content").innerHTML = `
     <div class="card" style="overflow:auto">
-      <div style="padding:12px;display:flex;gap:8px"><button class="ghost" id="qAllX" style="flex:none">안 올린 X 모두</button><button class="ghost" id="qAllIg" style="flex:none">안 올린 인스타 모두</button><button class="ghost" id="qNone" style="flex:none">모두 풀기</button></div>
-      ${state.posts.length ? `<table class="dmtable qtable"><tr><th>게시물</th><th>X</th><th>인스타</th></tr>${rows}</table>` : `<div class="empty">게시물이 없습니다</div>`}
+      <div style="padding:12px;display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line)">
+        <button class="go" id="qAdd" style="border-radius:8px;padding:8px 14px;font-weight:700">＋ 게시물 넣기</button>
+        <button class="ghost" id="qImport" style="flex:none">다른 폴더에서 불러와 넣기</button>
+        <span style="flex:1"></span>
+        ${items.some(it => !it.post || it.post.posted[it.platform]) ? `<button class="ghost" id="qClean" style="flex:none">올린 것·없는 것 빼기</button>` : ""}
+        ${items.length ? `<button class="ghost" id="qClear" style="flex:none;color:var(--bad)">모두 비우기</button>` : ""}
+      </div>
+      ${items.length ? rows : `<div class="empty"><b>올릴 목록이 비어 있습니다</b>'게시물 넣기'로 고르거나, 게시물 폴더를 이 창에 끌어다 놓으세요.<br>왼쪽 목록의 ⋯ 메뉴에서도 넣을 수 있습니다.</div>`}
     </div>
     <div class="panel">
-      <div class="box"><h3>올릴 것</h3><div class="num">${items.length}<small> 건</small></div>
-        <div class="hint">위에서부터 차례로, 한 게시물은 X 다음 인스타 순서로 올립니다. 하나라도 실패하면 거기서 멈춥니다.</div></div>
+      <div class="box"><h3>올릴 것</h3><div class="num">${ready.length}<small> 건</small></div>
+        <div class="hint">목록 순서대로 올립니다. ▲▼로 순서를 바꾸세요. 하나라도 실패하면 거기서 멈춥니다. 목록은 앱을 꺼도 남습니다.</div></div>
       <div class="box"><h3>설정</h3>
         <div class="opt"><div><div class="t">게시 간격</div><div class="d">한 건 올리고 다음 건까지 기다리는 시간</div></div>
           <select id="qGap" style="width:auto;border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit">${gaps.map(([v, t]) => `<option value="${v}" ${q.gap === v ? "selected" : ""}>${t}</option>`).join("")}</select></div>
@@ -738,21 +932,47 @@ function renderQueue() {
         <div class="opt"><div><div class="t">인스타 비율</div><div class="d">모든 인스타 건에 같게 적용</div></div>
           <div class="mini" id="qFit">${[["original", "원본"], ["1:1", "1:1"], ["4:5", "4:5"]].map(([f, t]) => `<button data-f="${f}" class="${state.fit === f ? "on" : ""}">${t}</button>`).join("")}</div></div>` : ""}
       </div>
-      <div class="actions"><button class="primary" id="qGo" ${items.length ? "" : "disabled"}>${items.length}건 차례로 올리기</button></div>
+      <div class="actions"><button class="primary" id="qGo" ${ready.length ? "" : "disabled"}>${ready.length}건 차례로 올리기</button></div>
     </div>`;
-  document.querySelectorAll(".qtable input[data-k]").forEach(c => c.onchange = () => { q.pick[c.dataset.k] = c.checked; renderQueue(); });
-  const pickAll = plat => { state.posts.forEach(p => { if (!p.posted[plat]) q.pick[qKey(p, plat)] = true; }); renderQueue(); };
-  $("#qAllX").onclick = () => pickAll("x");
-  $("#qAllIg").onclick = () => pickAll("instagram");
-  $("#qNone").onclick = () => { q.pick = {}; renderQueue(); };
+  const mv = (i, j) => { [state.queue[i], state.queue[j]] = [state.queue[j], state.queue[i]]; queueSave(); renderQueue(); };
+  document.querySelectorAll("[data-up]").forEach(b => b.onclick = () => mv(+b.dataset.up, +b.dataset.up - 1));
+  document.querySelectorAll("[data-down]").forEach(b => b.onclick = () => mv(+b.dataset.down, +b.dataset.down + 1));
+  document.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { state.queue.splice(+b.dataset.del, 1); queueSave(); renderQueue(); });
+  $("#qAdd").onclick = queueAddDialog;
+  $("#qImport").onclick = async () => { const added = await pickPosts(); const n = queueAddPosts(added); if (added.length) toast(`올릴 목록에 ${n}건 넣었습니다`); renderQueue(); };
+  if ($("#qClean")) $("#qClean").onclick = () => { state.queue = state.queue.filter(it => { const p = postBy(it.path); return p && !p.posted[it.platform]; }); queueSave(); renderQueue(); };
+  if ($("#qClear")) $("#qClear").onclick = () => {
+    modal(`<h2>올릴 목록을 모두 비울까요?</h2><div class="hint">게시물 폴더는 그대로 남습니다.</div><div class="btns" style="margin-top:16px"><button class="cancel" id="mNo">취소</button><button class="go" id="mGo">비우기</button></div>`);
+    $("#mNo").onclick = closeModal; $("#mGo").onclick = () => { state.queue = []; queueSave(); closeModal(); renderQueue(); };
+  };
   $("#qGap").onchange = e => { q.gap = +e.target.value; };
   $("#qPause").onchange = e => { q.pauseFirst = e.target.checked; };
   if ($("#qManual")) $("#qManual").onchange = e => { state.manual = e.target.checked; };
   document.querySelectorAll("#qFit button").forEach(b => b.onclick = () => { state.fit = b.dataset.f; renderQueue(); });
   $("#qGo").onclick = queueConfirm;
 }
+function queueAddDialog() {
+  const sel = {};
+  const avail = state.posts.filter(p => ["x", "instagram"].some(k => !p.posted[k] && !inQueue(p.path, k)));
+  const row = p => `<div><span class="nm"><b>${esc(p.name)}</b>${p.group ? ` <span class="hint">${esc(p.group)}</span>` : ""}</span>
+    ${["x", "instagram"].map(k => p.posted[k] ? `<span class="chip done">${PLAT_KO[k]} 올림</span>` : inQueue(p.path, k) ? `<span class="chip">${PLAT_KO[k]} 넣음</span>`
+      : `<label style="display:inline-flex;gap:4px;align-items:center;font-size:13px;font-weight:600"><input type="checkbox" data-ap="${esc(p.path)}" data-pl="${k}">${PLAT_KO[k]}</label>`).join("")}</div>`;
+  modal(`<h2>올릴 목록에 넣기</h2><div class="hint">넣을 게시물과 플랫폼을 체크하세요.</div>
+    <div style="display:flex;gap:6px;margin-top:10px"><button class="mini-btn" id="aAllX">안 올린 X 모두</button><button class="mini-btn" id="aAllI">안 올린 인스타 모두</button></div>
+    <div class="qres" style="max-height:380px;overflow:auto">${avail.length ? avail.map(row).join("") : `<div class="hint" style="padding:16px">넣을 게시물이 없습니다. 모두 올렸거나 이미 목록에 있습니다.</div>`}</div>
+    <div class="btns" style="margin-top:16px"><button class="cancel" id="aImp" style="margin-right:auto">다른 폴더 불러오기</button><button class="cancel" id="mNo">닫기</button><button class="go" id="mGo">넣기</button></div>`, 600);
+  const all = k => document.querySelectorAll(`input[data-pl="${k}"]`).forEach(c => c.checked = true);
+  $("#aAllX").onclick = () => all("x"); $("#aAllI").onclick = () => all("instagram");
+  $("#mNo").onclick = closeModal;
+  $("#aImp").onclick = async () => { closeModal(); await pickPosts(); queueAddDialog(); };
+  $("#mGo").onclick = () => {
+    let n = 0;
+    state.posts.forEach(p => ["x", "instagram"].forEach(k => { const c = document.querySelector(`input[data-ap="${CSS.escape(p.path)}"][data-pl="${k}"]`); if (c && c.checked) { state.queue.push({ path: p.path, platform: k }); n++; } }));
+    queueSave(); closeModal(); renderQueue(); toast(`${n}건 넣었습니다`);
+  };
+}
 async function queueConfirm() {
-  const items = qItems();
+  const items = qItems().filter(it => it.post && !it.post.posted[it.platform]);
   modal(`<h2><span class="spinner"></span>게시물 확인하는 중</h2><div class="hint">글자 수·사진·확인 코드를 하나씩 봅니다.</div>`);
   const checked = [];
   for (const it of items) {
@@ -807,7 +1027,12 @@ function watchQueue() {
     $("#qhint").textContent = "";
     el.insertAdjacentHTML("beforebegin", `<div class="msg ${r.ok ? "ok" : "bad"}">${esc(r.message || "")}</div>`);
     $("#jbtns").innerHTML = `<button class="go" id="mNo">닫기</button>`;
-    $("#mNo").onclick = async () => { closeModal(); state.q.pick = {}; await loadPosts(); if (state.mode === "queue") renderQueue(); };
+    $("#mNo").onclick = async () => {
+      closeModal();
+      const done = (r.results || []).filter(x => x.status !== "fail");
+      state.queue = state.queue.filter(q => !done.some(d => d.path === q.path && d.platform === q.platform)); queueSave();
+      await loadPosts(); if (state.mode === "queue") renderQueue();
+    };
     loadCredits();
   };
   tick();
@@ -872,6 +1097,21 @@ function npFillFromLast() {
   if (!f.igtags) f.igtags = tags(g.last_ig);
   state.np.filledFrom = g.last_x || g.last_ig ? g.name : "";
 }
+function newGroup() {
+  modal(`<h2>새 행사 폴더</h2><div class="hint">지금 행사 폴더와 같은 곳에 새 폴더를 만듭니다.</div>
+    <div class="form"><label>폴더 이름<input type="text" id="ngName" placeholder="예: 270115~17 원더페스티벌"></label></div>
+    <div class="msg bad" id="ngErr" style="display:none"></div>
+    <div class="btns" style="margin-top:16px"><button class="cancel" id="mNo">취소</button><button class="go" id="mGo">만들기</button></div>`);
+  $("#ngName").focus();
+  $("#mNo").onclick = closeModal;
+  $("#mGo").onclick = async () => {
+    const r = await api("group_create", { name: $("#ngName").value });
+    if (!r.ok) { $("#ngErr").style.display = "flex"; $("#ngErr").textContent = r.error; return; }
+    closeModal(); state.np.f.group = r.path; state.np.nameEdited = false;
+    if (r.root_changed) await loadPosts();
+    openNewPost(); toast(r.root_changed ? "행사 폴더를 만들고, 왼쪽 목록이 위 폴더 전체를 보도록 바꿨습니다" : "행사 폴더를 만들었습니다");
+  };
+}
 function npInput(id, label, ph = "") { return `<label>${label}<input type="text" id="np_${id}" value="${esc(state.np.f[id] || "")}" placeholder="${ph}"></label>`; }
 function renderNewPost() {
   const np = state.np, f = np.f;
@@ -890,7 +1130,7 @@ function renderNewPost() {
     </div>
     <div class="panel np">
       <div class="box form"><h3>어디에 만들까요</h3>
-        <label>행사 폴더<select id="np_group">${np.groups.map(g => `<option value="${esc(g.path)}" ${g.path === f.group ? "selected" : ""}>${esc(g.name)} (다음 번호 ${g.next})</option>`).join("")}</select></label>
+        <label>행사 폴더<select id="np_group">${np.groups.map(g => `<option value="${esc(g.path)}" ${g.path === f.group ? "selected" : ""}>${esc(g.name)} (다음 번호 ${g.next})</option>`).join("")}<option value="__newgroup">＋ 새 행사 폴더 만들기…</option></select></label>
         <label>코스어<select id="np_coser"><option value="">(고르기)</option>${state.cosers.map(c => `<option value="${c.id}" ${c.id === f.coser ? "selected" : ""}>${esc(c.name)}${c.x ? " · @" + esc(c.x) : ""}</option>`).join("")}<option value="__new">＋ 새 코스어 넣기…</option></select></label>
         ${npInput("charKo", "캐릭터 (폴더 이름용)", "예: 가쓰시카 호쿠사이")}
         <label>폴더 이름<input type="text" id="npName" placeholder="자동으로 채워집니다"></label>
@@ -911,7 +1151,10 @@ function renderNewPost() {
         <div class="row"><button class="ghost" id="npReset">새로 시작</button></div></div>
     </div>`;
   ["charKo", "event", "work", "charEn", "jp", "kr", "xtags", "igtags"].forEach(k => $("#np_" + k).oninput = e => { f[k] = e.target.value; npUpdate(true); });
-  $("#np_group").onchange = e => { f.group = e.target.value; np.nameEdited = false; npUpdate(true); };
+  $("#np_group").onchange = e => {
+    if (e.target.value === "__newgroup") { e.target.value = f.group; return newGroup(); }
+    f.group = e.target.value; np.nameEdited = false; npFillFromLast(); renderNewPost();
+  };
   $("#np_coser").onchange = e => {
     if (e.target.value === "__new") { e.target.value = f.coser; const before = new Set(state.cosers.map(c => c.id)); return coserForm({}, async () => { await loadCosers(); f.coser = (state.cosers.find(c => !before.has(c.id)) || {}).id || f.coser; renderNewPost(); }); }
     f.coser = e.target.value; npUpdate(true);
@@ -1031,6 +1274,38 @@ async function npCreate() {
     state.sel = r.path; state.slide = 0; renderList(); loadDetail();
   };
 }
+async function onDropPaths(paths) {
+  if (state.mode === "new" && state.np) return npAdd(paths);
+  if (state.mode === "queue") {
+    const d = await api("posts_add", { paths });
+    await loadPosts();
+    const added = d.added || [];
+    const n = queueAddPosts(added);
+    toast(added.length ? `게시물 ${added.length}개를 찾아 올릴 목록에 ${n}건 넣었습니다` : "게시물 폴더(사진+글)를 찾지 못했습니다");
+    return renderQueue();
+  }
+  if (state.mode === "post" && state.detail && state.detail.ok) {
+    const r = await api("stage_images", { paths });
+    const ims = r.images || [];
+    if (!ims.length) {  // 사진이 아니라 게시물 폴더를 놓은 경우: 목록에 불러오기
+      const d = await api("posts_add", { paths }); await loadPosts();
+      return toast((d.added || []).length ? `게시물 ${(d.added || []).length}개를 불러왔습니다` : "사진이나 게시물 폴더가 아닙니다");
+    }
+    const name = (postBy(state.sel) || {}).name || "";
+    modal(`<h2>사진 ${ims.length}장을 어디에 넣을까요?</h2>
+      <div class="menu"><button id="dpHere">이 게시물에 넣기<small>${esc(name)} 맨 뒤에 복사해 넣습니다(원본 유지)</small></button>
+      <button id="dpNew">새 게시물 만들기<small>이 사진들로 새 게시물 폴더를 만듭니다</small></button></div>
+      <div class="btns" style="margin-top:16px"><button class="cancel" id="mNo">취소</button></div>`);
+    $("#mNo").onclick = closeModal;
+    $("#dpNew").onclick = () => { closeModal(); openNewPost(paths); };
+    $("#dpHere").onclick = () => { closeModal(); photosAdd(ims.map(i => i.path)); };
+    return;
+  }
+  const d = await api("stage_images", { paths });
+  if ((d.images || []).length) return openNewPost(paths);
+  const a = await api("posts_add", { paths }); await loadPosts();
+  toast((a.added || []).length ? `게시물 ${(a.added || []).length}개를 불러왔습니다` : "사진이나 게시물 폴더가 아닙니다");
+}
 (function dragDrop() {
   const wv = window.__TAURI__.webview && window.__TAURI__.webview.getCurrentWebview && window.__TAURI__.webview.getCurrentWebview();
   if (!wv) return;
@@ -1042,7 +1317,7 @@ async function npCreate() {
       if (dz) dz.classList.remove("over");
       const paths = ev.payload.paths || [];
       if (!paths.length) return;
-      if (state.mode === "new" && state.np) npAdd(paths); else openNewPost(paths);
+      onDropPaths(paths);
     }
   });
 })();
@@ -1123,6 +1398,7 @@ loadPosts();
 loadCredits();
 checkUpdate();
 loadCosers();
+queueLoad();
 </script>
 </body>
 </html>

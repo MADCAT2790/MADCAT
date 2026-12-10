@@ -262,7 +262,7 @@ pub fn all_records() -> Vec<Value> {
         .unwrap_or_default()
 }
 
-fn write_records(recs: &[Value]) -> Result<(), String> {
+pub fn write_records(recs: &[Value]) -> Result<(), String> {
     let f = record_file();
     if let Some(d) = f.parent() {
         let _ = fs::create_dir_all(d);

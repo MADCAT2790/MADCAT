@@ -84,14 +84,17 @@ pub fn check_name(name: &str) -> Result<String, String> {
     Ok(n)
 }
 
-fn target_name(i: usize, src: &Path) -> String {
-    let name = folder::file_name(src);
-    // 이미 "01_" 처럼 번호가 붙어 있으면 떼고 다시 붙인다
-    let rest = match name.split_once('_') {
-        Some((a, b)) if !a.is_empty() && a.chars().all(|c| c.is_ascii_digit()) && a.len() <= 3 => b.to_string(),
-        _ => name,
-    };
-    format!("{:02}_{rest}", i + 1)
+/// 앞에 붙은 "01_" 같은 번호(또는 임시 표시 zz000_)를 뗀 이름
+pub fn strip_number(name: &str) -> String {
+    match name.split_once('_') {
+        Some((a, b)) if (!a.is_empty() && a.len() <= 3 && a.chars().all(|c| c.is_ascii_digit())) || (a.len() == 5 && a.starts_with("zz") && a[2..].chars().all(|c| c.is_ascii_digit())) => b.to_string(),
+        _ => name.to_string(),
+    }
+}
+
+/// i 번째(0부터) 사진의 새 이름: 01_원래이름
+pub fn numbered(i: usize, src: &Path) -> String {
+    format!("{:02}_{}", i + 1, strip_number(&folder::file_name(src)))
 }
 
 /// 폴더를 새로 만들고 사진을 복사, 글.txt 를 쓴다. 중간에 실패하면 만든 폴더를 지운다.
@@ -113,7 +116,7 @@ pub fn create(group: &Path, name: &str, images: &[PathBuf], text: &str) -> Resul
     fs::create_dir(&dir).map_err(|e| format!("폴더를 만들지 못했습니다: {e}"))?;
     let result = (|| -> Result<(), String> {
         for (i, src) in images.iter().enumerate() {
-            let dst = dir.join(target_name(i, src));
+            let dst = dir.join(numbered(i, src));
             fs::copy(src, &dst).map_err(|e| format!("{} 복사 실패: {e}", folder::file_name(src)))?;
             let (a, b) = (fs::metadata(src).map(|m| m.len()), fs::metadata(&dst).map(|m| m.len()));
             if a.ok() != b.ok() {
@@ -139,9 +142,9 @@ mod tests {
 
     #[test]
     fn names() {
-        assert_eq!(target_name(0, Path::new("a/KakaoTalk_1.jpg")), "01_KakaoTalk_1.jpg");
-        assert_eq!(target_name(9, Path::new("a/03_KakaoTalk_1.jpg")), "10_KakaoTalk_1.jpg");
-        assert_eq!(target_name(1, Path::new("a/2026_x.jpg")), "02_2026_x.jpg");
+        assert_eq!(numbered(0, Path::new("a/KakaoTalk_1.jpg")), "01_KakaoTalk_1.jpg");
+        assert_eq!(numbered(9, Path::new("a/03_KakaoTalk_1.jpg")), "10_KakaoTalk_1.jpg");
+        assert_eq!(numbered(1, Path::new("a/2026_x.jpg")), "02_2026_x.jpg");
         assert!(check_name("7_사메_호쿠사이").is_ok());
         assert!(check_name("a/b").is_err());
         assert_eq!(leading_number("12_abc"), Some(12));

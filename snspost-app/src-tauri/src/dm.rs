@@ -67,7 +67,7 @@ pub fn load_list(path: &Path) -> Result<Vec<Row>, String> {
         return Err(format!("목록 파일이 없습니다: {}", path.display()));
     }
     let table = read_table(path)?;
-    if table.len() < 2 {
+    if table.is_empty() {
         return Err("목록이 비어 있습니다.".into());
     }
     let head = &table[0];
@@ -99,6 +99,50 @@ pub fn set_text(path: &Path, idx: usize, text: &str) -> Result<(), String> {
     }
     row[c] = text.trim().to_string();
     write_table(path, &table)
+}
+
+/// 새 목록 파일(머리줄만)
+pub fn create_list(path: &Path) -> Result<(), String> {
+    if path.exists() {
+        return Err("같은 이름의 파일이 이미 있습니다.".into());
+    }
+    write_table(path, &[vec!["이름".into(), "아이디".into(), "문구".into()]])
+}
+
+/// 받는 사람들을 끝에 붙인다. (이름, 아이디, 문구)
+pub fn add_rows(path: &Path, rows: &[(String, String, String)]) -> Result<usize, String> {
+    let mut table = read_table(path)?;
+    if table.is_empty() {
+        table.push(vec!["이름".into(), "아이디".into(), "문구".into()]);
+    }
+    let need = |cols: &[&str], name: &str, table: &mut Vec<Vec<String>>| -> usize {
+        match col(&table[0], cols) {
+            Some(i) => i,
+            None => {
+                table[0].push(name.into());
+                table[0].len() - 1
+            }
+        }
+    };
+    let nc = need(&NAME_COLS, "이름", &mut table);
+    let ic = need(&ID_COLS, "아이디", &mut table);
+    let tc = need(&TEXT_COLS, "문구", &mut table);
+    let width = table[0].len();
+    let mut n = 0;
+    for (name, id, text) in rows {
+        let id = id.trim().trim_start_matches('@').trim();
+        if id.is_empty() {
+            continue;
+        }
+        let mut r = vec![String::new(); width];
+        r[nc] = name.trim().into();
+        r[ic] = id.into();
+        r[tc] = text.trim().into();
+        table.push(r);
+        n += 1;
+    }
+    write_table(path, &table)?;
+    Ok(n)
 }
 
 /// idx번째 줄을 빼고, 뺀 줄은 옆 '<이름>_뺀사람.csv'에 모아 둔다(되살릴 수 있게).
@@ -251,4 +295,22 @@ pub fn send_all(rows: &[Value], log: &dyn Fn(String)) -> (usize, Vec<String>) {
         }
     }
     (ok, failed)
+}
+
+#[cfg(test)]
+mod list_tests {
+    use super::*;
+
+    #[test]
+    fn create_and_add() {
+        let f = std::env::temp_dir().join(format!("snspost-dm-{}.csv", std::process::id()));
+        let _ = fs::remove_file(&f);
+        create_list(&f).unwrap();
+        assert!(load_list(&f).unwrap().is_empty());
+        assert_eq!(add_rows(&f, &[("사메".into(), "@4_Sa_me".into(), "안녕".into()), ("".into(), " ".into(), "x".into())]).unwrap(), 1);
+        let rows = load_list(&f).unwrap();
+        assert_eq!((rows[0].name.as_str(), rows[0].username.as_str(), rows[0].text.as_str()), ("사메", "4_Sa_me", "안녕"));
+        assert!(create_list(&f).is_err());
+        let _ = fs::remove_file(&f);
+    }
 }

@@ -7,6 +7,7 @@ mod dm;
 mod folder;
 mod ig;
 mod imgutil;
+mod manage;
 mod newpost;
 mod paths;
 mod secrets;
@@ -67,6 +68,10 @@ fn save_settings(v: &Value) {
 impl AppState {
     fn root(&self) -> Option<PathBuf> {
         let s = self.settings.lock().unwrap();
+        self.root_of(&s)
+    }
+
+    fn root_of(&self, s: &Value) -> Option<PathBuf> {
         if let Some(r) = s["root"].as_str() {
             if Path::new(r).is_dir() {
                 return Some(PathBuf::from(r));
@@ -74,6 +79,40 @@ impl AppState {
         }
         let d = PathBuf::from(DEFAULT_ROOT);
         (!DEFAULT_ROOT.is_empty() && d.is_dir()).then_some(d)
+    }
+
+    fn lib_args(&self) -> (Option<PathBuf>, Vec<String>, Vec<String>) {
+        let s = self.settings.lock().unwrap();
+        (self.root_of(&s), str_list(&s["extra_posts"]), str_list(&s["hidden_posts"]))
+    }
+
+    /// 설정 안의 경로 목록 하나를 고치고 저장
+    fn edit_list(&self, key: &str, f: impl FnOnce(&mut Vec<String>)) {
+        let mut s = self.settings.lock().unwrap();
+        let mut v = str_list(&s[key]);
+        f(&mut v);
+        s[key] = json!(v);
+        save_settings(&s);
+    }
+
+    /// 게시물 경로가 바뀌거나 없어졌을 때 설정 속 목록(불러온 것·숨긴 것·올릴 목록)을 맞춘다
+    fn path_changed(&self, old: &str, new: Option<&str>) {
+        let mut s = self.settings.lock().unwrap();
+        for key in ["extra_posts", "hidden_posts"] {
+            let mut v = str_list(&s[key]);
+            match new {
+                Some(n) => v.iter_mut().filter(|x| x.as_str() == old).for_each(|x| *x = n.to_string()),
+                None => v.retain(|x| x != old),
+            }
+            s[key] = json!(v);
+        }
+        if let Some(q) = s["queue"].as_array_mut() {
+            match new {
+                Some(n) => q.iter_mut().filter(|i| i["path"] == json!(old)).for_each(|i| i["path"] = json!(n)),
+                None => q.retain(|i| i["path"] != json!(old)),
+            }
+        }
+        save_settings(&s);
     }
 
     fn allowed(&self, p: &Path) -> bool {
@@ -85,6 +124,7 @@ impl AppState {
         if let Some(r) = self.root() {
             roots.push(r);
         }
+        roots.extend(str_list(&self.settings.lock().unwrap()["extra_posts"]).into_iter().map(PathBuf::from));
         roots.iter().filter_map(|r| folder::resolve(r).ok()).any(|r| p.starts_with(&r))
     }
 
@@ -158,14 +198,13 @@ fn sorted_dirs(p: &Path) -> Vec<PathBuf> {
     v
 }
 
-fn list_posts_impl(root: Option<PathBuf>) -> Value {
-    let Some(root) = root else { return json!({"root": null, "posts": []}) };
-    // 상위 폴더 바로 아래 게시물, 또는 행사 폴더 한 단계 더 아래 게시물까지
+/// 폴더 안(그 폴더, 바로 아래, 한 단계 더 아래)의 게시물 폴더들. (묶음 이름, 경로)
+fn scan_posts(root: &Path) -> Vec<(String, PathBuf)> {
     let mut found: Vec<(String, PathBuf)> = Vec::new();
-    if is_post_folder(&root) {
-        found.push((String::new(), root.clone()));
+    if is_post_folder(root) {
+        found.push((String::new(), root.to_path_buf()));
     }
-    for d in sorted_dirs(&root) {
+    for d in sorted_dirs(root) {
         if is_post_folder(&d) {
             found.push((String::new(), d));
         } else {
@@ -177,6 +216,28 @@ fn list_posts_impl(root: Option<PathBuf>) -> Value {
         }
     }
     found.sort_by(|a, b| (!a.0.is_empty(), &a.0, folder::file_name(&a.1)).cmp(&(!b.0.is_empty(), &b.0, folder::file_name(&b.1))));
+    found
+}
+
+fn str_list(v: &Value) -> Vec<String> {
+    v.as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default()
+}
+
+#[allow(dead_code)]
+fn list_posts_impl(root: Option<PathBuf>) -> Value {
+    list_posts_full(root, vec![], vec![])
+}
+
+fn list_posts_full(root: Option<PathBuf>, extras: Vec<String>, hidden: Vec<String>) -> Value {
+    let mut found: Vec<(String, PathBuf)> = root.as_deref().map(scan_posts).unwrap_or_default();
+    let hidden_n = found.iter().filter(|(_, p)| hidden.contains(&p.to_string_lossy().to_string())).count();
+    found.retain(|(_, p)| !hidden.contains(&p.to_string_lossy().to_string()));
+    for e in &extras {
+        let p = PathBuf::from(e);
+        if p.is_dir() && !found.iter().any(|(_, f)| f == &p) {
+            found.push(("불러온 게시물".into(), p));
+        }
+    }
     let posts: Vec<Value> = found
         .into_iter()
         .map(|(group, p)| {
@@ -187,11 +248,12 @@ fn list_posts_impl(root: Option<PathBuf>) -> Value {
                     (plat.to_string(), json!(done))
                 })
                 .collect();
+            let extra = extras.contains(&p.to_string_lossy().to_string());
             json!({"name": folder::file_name(&p), "group": group, "path": p.to_string_lossy(),
-                   "images": folder::list_images(&p).len(), "posted": posted})
+                   "images": folder::list_images(&p).len(), "posted": posted, "extra": extra})
         })
         .collect();
-    json!({"root": root.to_string_lossy(), "posts": posts})
+    json!({"root": root.map(|r| r.to_string_lossy().to_string()), "posts": posts, "hidden": hidden_n})
 }
 
 fn post_detail_impl(path: &str, plat: &str, fit: &str, reply: &str) -> Value {
@@ -274,8 +336,8 @@ fn post_detail_impl(path: &str, plat: &str, fit: &str, reply: &str) -> Value {
 
 #[tauri::command]
 async fn list_posts(state: State<'_, AppState>) -> Result<Value, ()> {
-    let root = state.root();
-    Ok(blocking(move || list_posts_impl(root)).await)
+    let (root, ex, hi) = state.lib_args();
+    Ok(blocking(move || list_posts_full(root, ex, hi)).await)
 }
 
 #[tauri::command]
@@ -291,8 +353,8 @@ async fn pick_root(app: AppHandle, state: State<'_, AppState>) -> Result<Value, 
         s["root"] = json!(p.to_string_lossy());
         save_settings(&s);
     }
-    let root = state.root();
-    Ok(blocking(move || list_posts_impl(root)).await)
+    let (root, ex, hi) = state.lib_args();
+    Ok(blocking(move || list_posts_full(root, ex, hi)).await)
 }
 
 // ---------------- 게시 ----------------
@@ -704,6 +766,40 @@ async fn dm_remove(idx: usize, state: State<'_, AppState>) -> Result<Value, ()> 
 }
 
 #[tauri::command]
+async fn dm_new(app: AppHandle, state: State<'_, AppState>) -> Result<Value, ()> {
+    let picked = blocking(move || {
+        app.dialog().file().set_title("새 DM 목록을 저장할 곳과 이름").set_file_name("DM목록.csv").add_filter("CSV", &["csv"]).blocking_save_file()
+    })
+    .await;
+    let Some(p) = picked.and_then(|p| p.into_path().ok()) else { return Ok(json!({"ok": true, "cancel": true})) };
+    let p = if p.extension().is_none() { p.with_extension("csv") } else { p };
+    if let Err(e) = dm::create_list(&p) {
+        return Ok(err(e));
+    }
+    {
+        let mut s = state.settings.lock().unwrap();
+        s["dm_list"] = json!(p.to_string_lossy());
+        save_settings(&s);
+    }
+    let path = dm_path(&state);
+    Ok(blocking(move || dm_detail_impl(path)).await)
+}
+
+#[tauri::command]
+async fn dm_add(rows: Vec<Value>, state: State<'_, AppState>) -> Result<Value, ()> {
+    let Some(p) = dm_path(&state) else { return Ok(err("목록 파일을 먼저 골라 주세요.")) };
+    let rows: Vec<(String, String, String)> = rows
+        .iter()
+        .map(|r| (r["name"].as_str().unwrap_or("").into(), r["username"].as_str().unwrap_or("").into(), r["text"].as_str().unwrap_or("").into()))
+        .collect();
+    Ok(blocking(move || match dm::add_rows(Path::new(&p), &rows) {
+        Ok(_) => dm_detail_impl(Some(p)),
+        Err(e) => json!({"ok": false, "path": p, "error": e}),
+    })
+    .await)
+}
+
+#[tauri::command]
 fn dm_open(state: State<'_, AppState>, app: AppHandle) -> Value {
     if let Some(p) = dm_path(&state) {
         open_in_editor(&app, Path::new(&p));
@@ -801,6 +897,240 @@ async fn create_post(group: String, name: String, images: Vec<String>, text: Str
     .await)
 }
 
+// ---------------- 게시물 관리 ----------------
+fn resolved_str(p: &Path) -> String {
+    folder::resolve(p).map(|p| p.to_string_lossy().to_string()).unwrap_or_else(|_| p.to_string_lossy().to_string())
+}
+
+/// 다른 곳의 게시물 폴더를 목록에 불러온다(폴더를 옮기지 않음). 행사 폴더를 고르면 안의 게시물을 모두.
+fn add_posts(state: &AppState, paths: Vec<String>) -> Value {
+    let root = state.root().and_then(|r| folder::resolve(&r).ok());
+    let mut added = Vec::new();
+    for p in paths {
+        let p = PathBuf::from(p);
+        if !p.is_dir() {
+            continue;
+        }
+        for (_, post) in scan_posts(&p) {
+            let ps = resolved_str(&post);
+            if root.as_ref().map(|r| Path::new(&ps).starts_with(r)).unwrap_or(false) {
+                state.edit_list("hidden_posts", |v| v.retain(|x| x != &ps)); // 숨겼던 것이면 다시 보이게
+            } else {
+                state.edit_list("extra_posts", |v| if !v.contains(&ps) { v.push(ps.clone()) });
+            }
+            added.push(ps);
+        }
+    }
+    let (root, ex, hi) = state.lib_args();
+    let mut v = list_posts_full(root, ex, hi);
+    v["added"] = json!(added);
+    v
+}
+
+#[tauri::command]
+async fn posts_add(paths: Vec<String>, state: State<'_, AppState>) -> Result<Value, ()> {
+    Ok(add_posts(&state, paths))
+}
+
+#[tauri::command]
+async fn posts_pick(app: AppHandle, state: State<'_, AppState>) -> Result<Value, ()> {
+    let picked = blocking(move || app.dialog().file().set_title("불러올 게시물 폴더(또는 행사 폴더)를 고르세요").blocking_pick_folders()).await;
+    let paths: Vec<String> = picked.unwrap_or_default().into_iter().filter_map(|p| p.into_path().ok()).map(|p| p.to_string_lossy().into_owned()).collect();
+    Ok(add_posts(&state, paths))
+}
+
+/// 목록에서만 뺀다(폴더는 그대로)
+#[tauri::command]
+fn post_hide(path: String, state: State<'_, AppState>) -> Value {
+    let ps = resolved_str(Path::new(&path));
+    let extra = str_list(&state.settings.lock().unwrap()["extra_posts"]).contains(&ps);
+    if extra {
+        state.edit_list("extra_posts", |v| v.retain(|x| x != &ps));
+    } else {
+        state.edit_list("hidden_posts", |v| if !v.contains(&ps) { v.push(ps.clone()) });
+    }
+    json!({"ok": true})
+}
+
+#[tauri::command]
+fn posts_unhide_all(state: State<'_, AppState>) -> Value {
+    state.edit_list("hidden_posts", |v| v.clear());
+    json!({"ok": true})
+}
+
+#[tauri::command]
+fn post_rename(path: String, name: String, state: State<'_, AppState>) -> Value {
+    let p = PathBuf::from(&path);
+    if !state.allowed(&p) || !p.is_dir() {
+        return err("허용되지 않은 폴더입니다.");
+    }
+    if state.job.lock().unwrap().running {
+        return err("올리는 중에는 바꿀 수 없습니다.");
+    }
+    let old = resolved_str(&p);
+    match manage::rename_post(Path::new(&old), &name) {
+        Ok(n) => {
+            let ns = n.to_string_lossy().to_string();
+            state.path_changed(&old, Some(&ns));
+            json!({"ok": true, "path": ns})
+        }
+        Err(e) => err(e),
+    }
+}
+
+#[tauri::command]
+fn post_trash(path: String, state: State<'_, AppState>) -> Value {
+    let p = PathBuf::from(&path);
+    if !state.allowed(&p) || !p.is_dir() {
+        return err("허용되지 않은 폴더입니다.");
+    }
+    if state.job.lock().unwrap().running {
+        return err("올리는 중에는 지울 수 없습니다.");
+    }
+    let old = resolved_str(&p);
+    if let Some(r) = state.root().and_then(|r| folder::resolve(&r).ok()) {
+        if Path::new(&old) == r {
+            return err("게시물 폴더 전체는 지울 수 없습니다.");
+        }
+    }
+    match manage::to_trash(Path::new(&old)) {
+        Ok(()) => {
+            state.path_changed(&old, None);
+            json!({"ok": true})
+        }
+        Err(e) => err(e),
+    }
+}
+
+fn post_dir(state: &AppState, path: &str) -> Result<PathBuf, String> {
+    let p = folder::resolve(Path::new(path))?;
+    if !state.allowed(&p) || !p.is_dir() {
+        return Err("허용되지 않은 폴더입니다.".into());
+    }
+    if state.job.lock().unwrap().running {
+        return Err("올리는 중에는 바꿀 수 없습니다.".into());
+    }
+    Ok(p)
+}
+
+#[tauri::command]
+async fn photos_reorder(path: String, names: Vec<String>, state: State<'_, AppState>) -> Result<Value, ()> {
+    let d = match post_dir(&state, &path) {
+        Ok(d) => d,
+        Err(e) => return Ok(err(e)),
+    };
+    Ok(blocking(move || match manage::reorder_photos(&d, &names) {
+        Ok(()) => json!({"ok": true}),
+        Err(e) => err(e),
+    })
+    .await)
+}
+
+#[tauri::command]
+async fn photos_add(path: String, images: Vec<String>, state: State<'_, AppState>) -> Result<Value, ()> {
+    let d = match post_dir(&state, &path) {
+        Ok(d) => d,
+        Err(e) => return Ok(err(e)),
+    };
+    let imgs: Vec<PathBuf> = images.iter().map(PathBuf::from).collect();
+    if let Some(bad) = imgs.iter().find(|p| !state.allowed(p)) {
+        return Ok(err(format!("고르지 않은 사진입니다: {}", folder::file_name(bad))));
+    }
+    Ok(blocking(move || match manage::add_photos(&d, &imgs) {
+        Ok(n) => json!({"ok": true, "added": n}),
+        Err(e) => err(e),
+    })
+    .await)
+}
+
+#[tauri::command]
+async fn photo_trash(path: String, name: String, state: State<'_, AppState>) -> Result<Value, ()> {
+    let d = match post_dir(&state, &path) {
+        Ok(d) => d,
+        Err(e) => return Ok(err(e)),
+    };
+    Ok(blocking(move || {
+        let f = d.join(&name);
+        if name.contains(['/', '\\']) || !f.is_file() || !folder::is_image(&f) {
+            return err("사진을 찾지 못했습니다.");
+        }
+        if let Err(e) = manage::to_trash(&f) {
+            return err(e);
+        }
+        let rest: Vec<String> = folder::list_images(&d).iter().map(|p| folder::file_name(p)).collect();
+        match manage::reorder_photos(&d, &rest) {
+            Ok(()) => json!({"ok": true}),
+            Err(e) => err(e),
+        }
+    })
+    .await)
+}
+
+#[tauri::command]
+fn text_get(path: String, platform: String, state: State<'_, AppState>) -> Value {
+    let d = match post_dir(&state, &path) {
+        Ok(d) => d,
+        Err(e) => return err(e),
+    };
+    let f = manage::text_file(&d, &platform).unwrap_or_else(|| d.join("글.txt"));
+    let text = folder::read_text(&f).unwrap_or_default();
+    json!({"ok": true, "file": folder::file_name(&f), "text": text, "exists": f.is_file()})
+}
+
+#[tauri::command]
+fn text_save(path: String, platform: String, text: String, state: State<'_, AppState>) -> Value {
+    let d = match post_dir(&state, &path) {
+        Ok(d) => d,
+        Err(e) => return err(e),
+    };
+    let f = manage::text_file(&d, &platform).unwrap_or_else(|| d.join("글.txt"));
+    match manage::write_text(&f, &text) {
+        Ok(()) => json!({"ok": true}),
+        Err(e) => err(e),
+    }
+}
+
+#[tauri::command]
+fn group_create(name: String, state: State<'_, AppState>) -> Value {
+    let Some(r) = state.root() else { return err("게시물 폴더를 먼저 골라 주세요.") };
+    // 지금 고른 폴더가 행사 폴더(게시물이 바로 들어 있음)면, 새 행사 폴더는 그 옆에 만들고 위 폴더를 보도록 바꾼다
+    let is_event = sorted_dirs(&r).iter().any(|d| is_post_folder(d));
+    let base = match (is_event, r.parent()) {
+        (true, Some(p)) => p.to_path_buf(),
+        _ => r.clone(),
+    };
+    match manage::create_group(&base, &name) {
+        Ok(d) => {
+            if base != r {
+                let mut s = state.settings.lock().unwrap();
+                s["root"] = json!(base.to_string_lossy());
+                save_settings(&s);
+            }
+            json!({"ok": true, "path": d.to_string_lossy(), "root_changed": base != r, "root": base.to_string_lossy()})
+        }
+        Err(e) => err(e),
+    }
+}
+
+/// 올릴 목록(대기열): 앱을 껐다 켜도 남게 설정에 저장
+#[tauri::command]
+fn queue_get(state: State<'_, AppState>) -> Value {
+    json!({"ok": true, "items": state.settings.lock().unwrap()["queue"].clone()})
+}
+
+#[tauri::command]
+fn queue_set(items: Vec<Value>, state: State<'_, AppState>) -> Value {
+    let clean: Vec<Value> = items
+        .into_iter()
+        .filter(|i| i["path"].is_string() && ["x", "instagram"].contains(&i["platform"].as_str().unwrap_or("")))
+        .map(|i| json!({"path": i["path"], "platform": i["platform"]}))
+        .collect();
+    let mut s = state.settings.lock().unwrap();
+    s["queue"] = json!(clean);
+    save_settings(&s);
+    json!({"ok": true})
+}
+
 // ---------------- 문구 재료(Claude) ----------------
 #[tauri::command]
 async fn caption_find(input: Value) -> Result<Value, ()> {
@@ -890,7 +1220,16 @@ fn thumb_response(app: &AppHandle, uri: &str) -> tauri::http::Response<Vec<u8>> 
         }
     }
     let Some(path) = path else { return bad(400) };
-    let p = Path::new(&path);
+    let first; // 폴더를 주면 그 안 첫 사진
+    let p = if Path::new(&path).is_dir() {
+        first = folder::list_images(Path::new(&path)).into_iter().next();
+        match &first {
+            Some(f) => f.as_path(),
+            None => return bad(404),
+        }
+    } else {
+        Path::new(&path)
+    };
     let state = app.state::<AppState>();
     if !folder::is_image(p) || !state.allowed(p) {
         return bad(403);
@@ -931,7 +1270,9 @@ pub fn run() {
             open_url, credits, x_check, x_status, x_save_client, x_login, ig_login, dm_detail, dm_pick, dm_edit,
             dm_remove, dm_open, dm_send, update_check, update_install,
             cosers_list, coser_save, coser_delete, new_post_info, stage_images, pick_images, create_post,
-            queue_start, queue_resume, queue_cancel, caption_find, caption_ready
+            queue_start, queue_resume, queue_cancel, caption_find, caption_ready,
+            posts_add, posts_pick, post_hide, posts_unhide_all, post_rename, post_trash, photos_reorder, photos_add, photo_trash,
+            text_get, text_save, group_create, queue_get, queue_set, dm_new, dm_add
         ])
         .run(tauri::generate_context!())
         .expect("SNS 업로드 앱을 시작하지 못했습니다");
